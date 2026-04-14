@@ -1,0 +1,3279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECHO|OHCE</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #000; overflow: hidden; font-family: 'Courier New', monospace; }
+canvas { display: block; position: fixed; top: 0; left: 0; }
+
+#hud {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 10;
+}
+#game-title {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+  font-size: 18px; letter-spacing: 12px; color: #0af; opacity: 0.5;
+  text-shadow: 0 0 20px rgba(0,170,255,0.6), 0 0 40px rgba(0,170,255,0.2); transition: opacity 0.8s;
+}
+/* old scan bar — hidden, replaced by toolbar */
+#scan-label, #scan-wrap { display: none; }
+#scan-fill { display: none; }
+
+/* ─── ABILITY TOOLBAR ─── */
+#toolbar {
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 10px; align-items: flex-end; pointer-events: none;
+}
+.tb-slot {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  position: relative;
+}
+.tb-slot svg { width: 52px; height: 52px; }
+.tb-slot .tb-key {
+  font-size: 8px; letter-spacing: 2px; color: #253545;
+  font-family: 'Courier New', monospace;
+}
+.tb-slot .tb-label {
+  font-size: 7px; letter-spacing: 2px; color: #1a2a3a;
+  font-family: 'Courier New', monospace; text-align: center;
+}
+#crosshair {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 6px; height: 6px; border: 1px solid rgba(0,160,255,0.4); border-radius: 50%;
+}
+#alert-msg {
+  position: fixed; top: 52px; left: 50%; transform: translateX(-50%);
+  font-size: 11px; letter-spacing: 6px; color: #922; opacity: 0;
+  transition: opacity 0.4s; text-align: center;
+  text-shadow: 0 0 10px #811;
+}
+#relock-msg {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+  font-size: 10px; letter-spacing: 4px; color: #335; text-align: center;
+  opacity: 0; transition: opacity 0.4s;
+}
+
+/* ─── START OVERLAY ─── */
+#overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: #000; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  pointer-events: all; z-index: 100; overflow: hidden;
+}
+#title-sonar-canvas {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none; opacity: 0.9;
+}
+#overlay-content {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; align-items: center;
+}
+#overlay h1 {
+  font-size: clamp(40px, 7vw, 72px);
+  letter-spacing: clamp(10px, 2vw, 22px);
+  color: #0af; font-weight: 300;
+  margin-bottom: 0;
+  text-shadow: 0 0 60px rgba(0,170,255,0.7), 0 0 120px rgba(0,170,255,0.2);
+}
+#overlay-eyebrow {
+  font-size: 9px; letter-spacing: 8px; color: #1a3040;
+  margin-bottom: 10px; text-transform: uppercase;
+}
+#overlay-tagline {
+  font-size: 11px; letter-spacing: 6px; color: #2a4a60;
+  margin-top: 10px; margin-bottom: 32px;
+}
+.title-divider {
+  width: 260px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0,170,255,0.2), transparent);
+  margin: 20px 0;
+}
+#overlay-mechanics {
+  display: flex; gap: 40px; margin-bottom: 28px;
+}
+.mech-item {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  font-size: 8px; letter-spacing: 3px; color: #1e3040;
+}
+.mech-icon {
+  width: 32px; height: 32px; border: 1px solid #0a2030;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+}
+.legend-row {
+  display: flex; gap: 24px; margin-bottom: 28px;
+}
+.leg {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 9px; letter-spacing: 3px;
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+#start-btn {
+  padding: 14px 60px;
+  background: transparent;
+  border: 1px solid rgba(0,170,255,0.6);
+  color: #0af;
+  font-family: 'Courier New', monospace; font-size: 11px; letter-spacing: 8px;
+  cursor: pointer; transition: all 0.35s;
+  text-shadow: 0 0 12px rgba(0,170,255,0.5);
+  box-shadow: 0 0 20px rgba(0,170,255,0.05), inset 0 0 20px rgba(0,170,255,0.03);
+  position: relative; overflow: hidden;
+}
+#start-btn::before {
+  content: ''; position: absolute; inset: 0;
+  background: rgba(0,170,255,0.07);
+  transform: translateX(-100%); transition: transform 0.35s;
+}
+#start-btn:hover { border-color: #0af; box-shadow: 0 0 40px rgba(0,170,255,0.2); }
+#start-btn:hover::before { transform: translateX(0); }
+#overlay-hint {
+  margin-top: 14px; font-size: 8px; letter-spacing: 4px; color: #112030;
+}
+
+/* leaderboard on start screen */
+#start-lb {
+  margin-top: 20px; font-size: 8px; letter-spacing: 3px; color: #1a3a1a;
+  text-align: center; min-height: 60px;
+}
+#start-lb-title { color: #1a3a28; margin-bottom: 6px; letter-spacing: 5px; }
+
+/* sub / bright kept for any legacy references */
+.sub { font-size: 10px; letter-spacing: 5px; color: #335; margin: 5px 0; }
+.sub.bright { color: #558; }
+.controls {
+  margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr;
+  gap: 6px 28px; font-size: 10px; letter-spacing: 3px; color: #335;
+}
+.controls span { color: #557; }
+
+/* ─── LEVEL DISPLAY ─── */
+#level-display {
+  position: fixed; top: 16px; right: 24px;
+  font-size: 10px; letter-spacing: 4px; color: #2a4a5a;
+  text-shadow: 0 0 8px rgba(0,100,140,0.4);
+}
+
+/* ─── CONTROLS HUD ─── */
+#controls-hud {
+  position: fixed; bottom: 72px; left: 20px;
+  font-size: 9px; letter-spacing: 3px; line-height: 2.0;
+  color: #1e3040; pointer-events: none;
+  text-shadow: 0 0 6px rgba(0,80,120,0.3);
+}
+#controls-hud .k { color: #2a4050; min-width: 52px; display: inline-block; }
+
+/* ─── UPGRADES HUD ─── */
+#upgrades-hud {
+  position: fixed; top: 40px; right: 18px;
+  display: flex; flex-direction: column; gap: 5px; align-items: flex-end;
+  pointer-events: none;
+}
+.upg-chip {
+  display: flex; align-items: center; gap: 6px;
+  padding: 3px 7px 3px 6px;
+  border: 1px solid rgba(0,100,160,0.25);
+  background: rgba(0,8,18,0.7);
+  font-family: 'Courier New', monospace;
+}
+.upg-chip-icon {
+  font-size: 13px; line-height: 1; color: #0af;
+  text-shadow: 0 0 8px rgba(0,170,255,0.6);
+  width: 14px; text-align: center;
+}
+.upg-chip-label {
+  font-size: 7px; letter-spacing: 2px; color: #0a4060;
+  text-shadow: 0 0 4px rgba(0,100,180,0.3);
+}
+
+/* ─── UPGRADE SCREEN ─── */
+#upgrade-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.97); display: none; flex-direction: column;
+  align-items: center; justify-content: center; pointer-events: all; z-index: 100;
+  opacity: 0; transition: opacity 0.8s;
+}
+#upgrade-overlay.visible { opacity: 1; }
+#upgrade-level { font-size: 10px; letter-spacing: 8px; color: #334; margin-bottom: 8px; }
+#upgrade-title {
+  font-size: 26px; letter-spacing: 10px; color: #0af; font-weight: 300;
+  margin-bottom: 6px; text-shadow: 0 0 30px #0af;
+}
+#upgrade-sub { font-size: 9px; letter-spacing: 4px; color: #334; margin-bottom: 20px; }
+
+/* ─── LEVEL PATH / OVERWORLD ─── */
+#level-path {
+  display: flex; align-items: center; margin-bottom: 28px;
+}
+.lvl-node {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 1px solid #112; display: flex; align-items: center;
+  justify-content: center; font-size: 7px; letter-spacing: 1px; color: #223;
+  flex-shrink: 0;
+}
+.lvl-node.done { border-color: #0af; background: rgba(0,32,64,0.8); color: #0af; }
+.lvl-node.current {
+  border-color: #0ff; background: rgba(0,24,56,0.9); color: #0ff;
+  box-shadow: 0 0 14px #0ff, 0 0 4px #0ff inset;
+  animation: pulseLvl 1.4s ease-in-out infinite;
+}
+.lvl-node.future { border-color: #0d1a0d; color: #1a2a1a; }
+.lvl-connector { width: 18px; height: 1px; background: #0d1117; }
+.lvl-connector.done { background: #0af; }
+@keyframes pulseLvl {
+  0%,100% { box-shadow: 0 0 8px #0ff; }
+  50%      { box-shadow: 0 0 22px #0ff, 0 0 6px #0ff inset; }
+}
+
+#upgrade-cards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+.upgrade-card {
+  width: 190px; padding: 22px 18px; border: 1px solid #112233;
+  cursor: pointer; transition: all 0.25s; text-align: center;
+  background: rgba(0,8,18,0.9); font-family: 'Courier New', monospace;
+}
+.upgrade-card:hover {
+  border-color: #0af; background: rgba(0,25,50,0.95);
+  box-shadow: 0 0 24px rgba(0,170,255,0.15);
+}
+.upgrade-card.selected {
+  border-color: #7fd8ff;
+  background: rgba(0, 38, 72, 0.98);
+  box-shadow: 0 0 28px rgba(0, 200, 255, 0.22);
+}
+.upgrade-card-name { font-size: 11px; letter-spacing: 5px; color: #0af; margin-bottom: 14px; text-shadow: 0 0 8px #0af; }
+.upgrade-card-desc { font-size: 9px; letter-spacing: 2px; color: #446; line-height: 1.7; }
+.upgrade-card-synergy { font-size: 8px; letter-spacing: 2px; color: #263; margin-top: 12px; line-height: 1.5; font-style: italic; }
+#disposable-section { margin-top: 24px; text-align: center; }
+#disposable-title { font-size: 9px; letter-spacing: 6px; color: #334; margin-bottom: 10px; }
+#disposable-cards { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.disp-card {
+  width: 150px; padding: 16px 14px; border: 1px solid #1a2810;
+  cursor: pointer; transition: all 0.25s; text-align: center;
+  background: rgba(0,8,4,0.9); font-family: 'Courier New', monospace;
+}
+.disp-card:hover { border-color: #4f8; background: rgba(0,20,10,0.95); box-shadow: 0 0 20px rgba(0,200,80,0.1); }
+.disp-card.selected {
+  border-color: #7dffb2;
+  background: rgba(0, 30, 12, 0.98);
+  box-shadow: 0 0 24px rgba(90,255,160,0.18);
+}
+.disp-card-icon { font-size: 20px; color: #4f8; margin-bottom: 8px; text-shadow: 0 0 10px #4f8; }
+.disp-card-name { font-size: 10px; letter-spacing: 4px; color: #4f8; margin-bottom: 10px; }
+.disp-card-desc { font-size: 8px; letter-spacing: 1px; color: #264; line-height: 1.6; }
+.disp-card-ammo { font-size: 8px; letter-spacing: 2px; color: #362; margin-top: 8px; }
+#upgrade-actions {
+  margin-top: 24px;
+  display: flex;
+  justify-content: center;
+}
+#upgrade-continue {
+  min-width: 220px;
+  padding: 12px 22px;
+  border: 1px solid #35556b;
+  background: rgba(2, 12, 18, 0.92);
+  color: #6d8492;
+  font-family: 'Courier New', monospace;
+  font-size: 10px;
+  letter-spacing: 5px;
+  cursor: not-allowed;
+  transition: all 0.2s;
+}
+#upgrade-continue.ready {
+  border-color: #7fd8ff;
+  color: #d8f6ff;
+  background: rgba(6, 30, 42, 0.96);
+  box-shadow: 0 0 22px rgba(80, 220, 255, 0.18);
+  cursor: pointer;
+}
+#disp-hud {
+  position: fixed; bottom: 80px; right: 18px;
+  font-family: 'Courier New', monospace; pointer-events: none;
+  text-align: right;
+}
+#disp-hud-icon { font-size: 16px; color: #4f8; text-shadow: 0 0 8px #4f8; }
+#disp-hud-name { font-size: 7px; letter-spacing: 2px; color: #1a3a1a; margin-top: 2px; }
+#disp-hud-ammo { font-size: 9px; letter-spacing: 3px; color: #264; }
+#upgrade-stats { margin-top: 36px; font-size: 9px; letter-spacing: 3px; color: #223; display: flex; gap: 32px; }
+#upgrade-held { margin-top: 16px; font-size: 8px; letter-spacing: 3px; color: #1a3a1a; min-height: 14px; }
+
+/* ─── GRACE SITE OVERLAY ─── */
+#grace-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  pointer-events: none; z-index: 50;
+}
+#grace-msg {
+  font-size: 11px; letter-spacing: 10px; color: #0ff;
+  text-shadow: 0 0 30px #0ff, 0 0 60px #0af;
+  opacity: 0; transition: opacity 1.2s;
+  animation: none;
+}
+#grace-msg.show { opacity: 1; }
+
+/* ─── NAME ENTRY MODAL ─── */
+#name-modal {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.97); display: none; flex-direction: column;
+  align-items: center; justify-content: center; pointer-events: all; z-index: 200;
+}
+#name-modal h2 {
+  font-size: 14px; letter-spacing: 8px; color: #0af; margin-bottom: 30px;
+  text-shadow: 0 0 20px #0af;
+}
+#name-input {
+  background: transparent; border: none; border-bottom: 1px solid #0af;
+  color: #0af; font-family: 'Courier New', monospace; font-size: 18px;
+  letter-spacing: 6px; text-align: center; width: 300px; padding: 8px;
+  outline: none;
+}
+#name-input::placeholder { color: #224; }
+#name-submit {
+  margin-top: 28px; padding: 10px 40px;
+  background: transparent; border: 1px solid #0af; color: #0af;
+  font-family: 'Courier New', monospace; font-size: 11px; letter-spacing: 5px;
+  cursor: pointer; transition: all 0.2s;
+}
+#name-submit:hover { background: #0af; color: #000; }
+
+/* ─── END OVERLAY ─── */
+#end-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.93); display: none; flex-direction: column;
+  align-items: center; justify-content: center; pointer-events: all; z-index: 100;
+}
+#end-title { font-size: 42px; letter-spacing: 10px; font-weight: 300; margin-bottom: 12px; }
+#end-sub { font-size: 10px; letter-spacing: 5px; color: #446; }
+#end-stats { font-size: 9px; letter-spacing: 3px; color: #335; margin-top: 20px; }
+#end-best { font-size: 9px; letter-spacing: 4px; color: #263; margin-top: 8px; }
+#end-rank { font-size: 10px; letter-spacing: 5px; color: #0af; margin-top: 10px; text-shadow: 0 0 10px #0af; }
+#end-leaderboard { margin-top: 18px; font-size: 8px; letter-spacing: 2px; color: #225; min-height: 60px; }
+#restart-btn {
+  margin-top: 30px; padding: 10px 40px;
+  background: transparent; font-family: 'Courier New', monospace;
+  font-size: 11px; letter-spacing: 5px; cursor: pointer; transition: all 0.2s;
+}
+
+/* ─── BEACON proximity hint ─── */
+#grace-hint {
+  position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%);
+  font-size: 9px; letter-spacing: 5px; color: #0af; opacity: 0;
+  transition: opacity 0.6s; text-shadow: 0 0 12px #0af;
+  pointer-events: none;
+}
+
+/* ─── FULL-SCREEN FADE ─── */
+#fade-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: #000; opacity: 0; pointer-events: none;
+  z-index: 80; transition: opacity 0.7s;
+}
+
+</style>
+<!-- Cursor Vibe Jam 2026 widget (required for eligibility) -->
+<script async src="https://vibejam.cc/2026/widget.js"></script>
+</head>
+<body>
+
+<!-- Suno-generated audio tracks -->
+<audio id="audio-ambient"   loop preload="auto" src="music/ambient.mp3"></audio>
+<audio id="audio-scan"           preload="auto" src="music/scan.mp3"></audio>
+<audio id="audio-alert"          preload="auto" src="music/alert.mp3"></audio>
+<audio id="audio-wallbump"       preload="auto" src="music/wallbump.m4a"></audio>
+<!-- Sanctuary music — replace src with Suno-generated shelter loop -->
+<audio id="audio-sanctuary" loop preload="auto" src=""></audio>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="game-title"><span style="color:#0af">E</span><span style="color:#b80">C</span><span style="color:#b80">H</span><span style="color:#622">O</span><span style="color:#223">|</span><span style="color:#622">O</span><span style="color:#b80">H</span><span style="color:#b80">C</span><span style="color:#0af">E</span></div>
+  <div id="alert-msg">! SOUND DETECTED !</div>
+  <div id="crosshair"></div>
+  <!-- Ability toolbar -->
+  <div id="toolbar">
+    <div class="tb-slot" id="slot-scan">
+      <svg viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Background ring -->
+        <circle cx="26" cy="26" r="22" stroke="#0d1520" stroke-width="2"/>
+        <!-- Cooldown arc (filled = ready; drains on cooldown) -->
+        <circle id="scan-arc" cx="26" cy="26" r="22"
+          stroke="#0af" stroke-width="2" stroke-linecap="round"
+          stroke-dasharray="138.2" stroke-dashoffset="0"
+          transform="rotate(-90 26 26)" opacity="0.7"/>
+        <!-- Icon: ECHO word -->
+        <text x="26" y="31" text-anchor="middle" font-family="monospace" font-weight="bold"
+          font-size="9" fill="#0af" opacity="0.95" letter-spacing="1.5">ECHO</text>
+      </svg>
+      <div class="tb-key">E</div>
+      <div class="tb-label">AUTO</div>
+    </div>
+  </div>
+  <div id="relock-msg">CLICK TO RESUME</div>
+  <div id="level-display">LEVEL 1</div>
+  <div id="grace-hint">THE ROOST IS NEAR</div>
+  <div id="controls-hud">
+    <div><span class="k">WASD</span> MOVE</div>
+    <div><span class="k">MOUSE</span> LOOK</div>
+    <div id="ctrl-scan">AUTO PING</div>
+    <div id="ctrl-disp"><span class="k">F</span> ITEM</div>
+    <div id="ctrl-sprint"><span class="k">SHIFT</span> SPRINT</div>
+  </div>
+  <div id="upgrades-hud"></div>
+  <div id="disp-hud" style="display:none">
+    <div id="disp-hud-icon"></div>
+    <div id="disp-hud-name"></div>
+    <div id="disp-hud-ammo"></div>
+  </div>
+</div>
+
+<!-- FULL-SCREEN FADE -->
+<div id="fade-overlay"></div>
+
+<!-- BONFIRE CINEMATIC OVERLAY -->
+<div id="grace-overlay">
+  <div id="grace-msg">THE ROOST — RESONANCE CORE FOUND</div>
+</div>
+
+<!-- NAME ENTRY MODAL -->
+<div id="name-modal">
+  <h2>ENTER YOUR CALL SIGN</h2>
+  <input id="name-input" type="text" maxlength="18" placeholder="ECHO HUNTER" autocomplete="off" spellcheck="false">
+  <button id="name-submit">ENTER THE DARK</button>
+</div>
+
+<!-- START SCREEN -->
+<div id="overlay">
+  <canvas id="title-sonar-canvas"></canvas>
+  <div id="overlay-content">
+    <div id="overlay-eyebrow">HORROR ECHOLOCATION ROGUELITE</div>
+    <h1>
+      <span style="color:#0af">E</span><span style="color:#b80">C</span><span style="color:#b80">H</span><span style="color:#622">O</span><span style="color:#1a2a3a">|</span><span style="color:#622">O</span><span style="color:#b80">H</span><span style="color:#b80">C</span><span style="color:#0af">E</span>
+    </h1>
+    <div id="overlay-tagline">YOU ARE BLIND. &nbsp;IT IS NOT.</div>
+
+    <div class="title-divider"></div>
+
+    <!-- Dot legend -->
+    <div class="legend-row">
+      <div class="leg" style="color:#2a5a7a">
+        <div class="dot" style="background:#1af;box-shadow:0 0 6px #1af"></div>SAFE
+      </div>
+      <div class="leg" style="color:#6a5010">
+        <div class="dot" style="background:#b80;box-shadow:0 0 6px #b80"></div>NEAR
+      </div>
+      <div class="leg" style="color:#6a1010">
+        <div class="dot" style="background:#622;box-shadow:0 0 6px #622"></div>DANGER
+      </div>
+    </div>
+
+    <!-- Mechanics row -->
+    <div id="overlay-mechanics">
+      <div class="mech-item">
+        <div class="mech-icon">◎</div>
+        <span>AUTO PING</span>
+      </div>
+      <div class="mech-item">
+        <div class="mech-icon">⬡</div>
+        <span>REACH EXIT</span>
+      </div>
+      <div class="mech-item">
+        <div class="mech-icon">☽</div>
+        <span>STAY SILENT</span>
+      </div>
+      <div class="mech-item">
+        <div class="mech-icon">↑</div>
+        <span>10 LEVELS</span>
+      </div>
+    </div>
+
+    <button id="start-btn">ENTER THE DARK</button>
+    <div id="overlay-hint">WASD · MOUSE LOOK · SHIFT SPRINT</div>
+
+    <div id="start-lb">
+      <div id="start-lb-title">─ TOP ECHOES ─</div>
+      <div id="start-lb-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- END SCREEN -->
+<div id="end-overlay">
+  <div id="end-title"></div>
+  <div id="end-sub"></div>
+  <div id="end-stats"></div>
+  <div id="end-best"></div>
+  <div id="end-rank"></div>
+  <div id="end-leaderboard"></div>
+  <button id="restart-btn">TRY AGAIN</button>
+</div>
+
+<!-- UPGRADE SCREEN -->
+<div id="upgrade-overlay">
+  <div id="upgrade-level">LEVEL <span id="upgrade-level-num">1</span> COMPLETE</div>
+  <div id="upgrade-title">TUNE YOUR FREQUENCY</div>
+  <div id="upgrade-sub">SELECT ONE PASSIVE AND ONE GREEN ITEM TO CONTINUE</div>
+  <div id="level-path"></div>
+  <div id="upgrade-cards"></div>
+  <div id="disposable-section">
+    <div id="disposable-title">── CHOOSE A DISPOSABLE ──</div>
+    <div id="disposable-cards"></div>
+  </div>
+  <div id="upgrade-actions">
+    <button id="upgrade-continue" type="button">SELECT BOTH TO CONTINUE</button>
+  </div>
+  <div id="upgrade-held"></div>
+  <div id="upgrade-stats">
+    <span>SCANS USED: <span id="up-scans">0</span></span>
+    <span>TIMES HEARD: <span id="up-heard">0</span></span>
+    <span>LEVEL: <span id="up-lvl">1</span> / 10</span>
+  </div>
+</div>
+
+<!-- DEV: auto-reload when file changes -->
+<script>
+(function(){
+  let last = '';
+  setInterval(async () => {
+    try {
+      const r = await fetch(location.href, { method: 'HEAD', cache: 'no-store' });
+      const tag = r.headers.get('last-modified') || r.headers.get('etag') || '';
+      if (last && tag !== last) location.reload();
+      last = tag;
+    } catch(e) {}
+  }, 1500);
+})();
+</script>
+
+<!-- Vibe Jam Widget -->
+<script async src="https://jam.pieter.com/2026/widget.js"></script>
+
+<!-- Howler.js — spatial 3D audio positioning -->
+<script src="https://cdn.jsdelivr.net/npm/howler@2.2.4/dist/howler.min.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.162.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass }     from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass }     from 'three/addons/postprocessing/ShaderPass.js';
+import { FilmPass }       from 'three/addons/postprocessing/FilmPass.js';
+import { SMAAPass }       from 'three/addons/postprocessing/SMAAPass.js';
+
+// ═══════════════════════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════════════════════
+
+const CELL        = 2;
+const WALL_H      = 3.4;
+const PLAYER_H    = 0.9;
+const PLAYER_R    = 0.38;
+const ENEMY_R     = 0.4;
+const DOT_SP      = 0.22;   // high-DPI: thousands of micro-dots
+const SCAN_SPEED  = 18;
+const SCAN_MAX_R  = 32;
+const SCAN_CD     = 2.3;
+const DOT_LIFE    = 2.6;
+const ENEMY_DOT_LIFE = 1.4;
+
+// ═══════════════════════════════════════════════════════
+//  LEVEL DATA
+// ═══════════════════════════════════════════════════════
+
+let GRID = [
+  '####################',
+  '#G.................#',
+  '#..................#',
+  '#...######.........#',
+  '#...#..............#',
+  '#...#......####....#',
+  '#...######.#.......#',
+  '#..........#.......#',
+  '#..........####....#',
+  '#..................#',
+  '#.######...........#',
+  '#.#................#',
+  '#.#.P..............#',
+  '#.#................#',
+  '####################',
+];
+
+const ROWS = GRID.length;
+const COLS = GRID[0].length;
+
+let playerStart = new THREE.Vector3(9, PLAYER_H, 25);
+let goalCenter  = new THREE.Vector3(3, 0, 3);
+
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS; c++) {
+    const ch = GRID[r][c];
+    if (ch === 'P') playerStart.set(c*CELL+CELL/2, PLAYER_H, r*CELL+CELL/2);
+    if (ch === 'G') goalCenter.set(c*CELL+CELL/2, 0, r*CELL+CELL/2);
+  }
+}
+
+let enemyStart = new THREE.Vector3(8*CELL+CELL/2, PLAYER_H, 9*CELL+CELL/2);
+
+// ═══════════════════════════════════════════════════════
+//  RUN STATE & CONFIG
+// ═══════════════════════════════════════════════════════
+
+const runState = {
+  level: 1,
+  upgrades: [],
+  stats: { scansUsed: 0, timesHeard: 0 },
+};
+
+const runConfig = {
+  scanCD: 2.3, scanMaxR: 32, dotLife: 2.6,
+  scanIsBeam: false, scanOmni: false, scanBeamHalfAngle: Math.PI/9,
+  scanSilent: false, scanDouble: false,
+  echoMapActive: false, echoMapTimer: 8.0,
+  walkSpeed: 4.5, sprintSpeed: 6.5, silentStep: false,
+  hearingRadius: 14, chaseSpeed: 4.8, alertSpeed: 3.2, wanderSpeed: 2.4,
+  lastBreath: false, lastBreathUsed: false,
+  _cloakTimer: 0,
+};
+
+const UPGRADE_POOL = [
+  {
+    key: 'wide_pulse', name: 'WIDE PULSE',
+    desc: 'Scan covers full 360° with equal intensity.\nCooldown increases to 5.2s.',
+    synergy: 'SYNERGY: GHOST SCAN → silent full sweep.',
+    apply(cfg) { cfg.scanOmni = true; cfg.scanCD = Math.max(cfg.scanCD, 5.2); },
+  },
+  {
+    key: 'ghost_scan', name: 'GHOST SCAN',
+    desc: 'Scans make no noise.\nMax radius reduced to 18 units.',
+    synergy: 'SYNERGY: WIDE PULSE → invisible full map.',
+    apply(cfg) { cfg.scanSilent = true; cfg.scanMaxR = Math.min(cfg.scanMaxR, 18); },
+  },
+  {
+    key: 'linger', name: 'LINGER',
+    desc: 'Indicator dots persist\n2× longer before fading.',
+    synergy: 'SYNERGY: ECHO MAP → near-permanent ambient map.',
+    apply(cfg) { cfg.dotLife *= 2; },
+  },
+  {
+    key: 'needle_beam', name: 'NEEDLE BEAM',
+    desc: 'Scan fires a 40° cone.\nCooldown reduced to 1.4s.',
+    synergy: 'SYNERGY: DOUBLE PULSE → two fast aimed beams.',
+    apply(cfg) { cfg.scanIsBeam = true; cfg.scanCD = 1.4; },
+  },
+  {
+    key: 'double_pulse', name: 'DOUBLE PULSE',
+    desc: 'Two expanding rings per scan.\nCooldown increases to 6s.',
+    synergy: 'SYNERGY: NEEDLE BEAM → two fast aimed beams.',
+    apply(cfg) { cfg.scanDouble = true; cfg.scanCD = Math.max(cfg.scanCD, 6.0); },
+  },
+  {
+    key: 'echo_map', name: 'ECHO MAP',
+    desc: 'Passive silent pulse every 8s.\nShows layout only — no threat data.',
+    synergy: 'SYNERGY: LINGER → near-permanent ambient map.',
+    apply(cfg) { cfg.echoMapActive = true; cfg.echoMapTimer = 0.5; },
+  },
+  {
+    key: 'silent_step', name: 'SILENT STEP',
+    desc: 'Walking makes no noise.\nSprinting disabled.',
+    synergy: '',
+    apply(cfg) { cfg.silentStep = true; cfg.sprintSpeed = cfg.walkSpeed; },
+  },
+  {
+    key: 'swift', name: 'SWIFT',
+    desc: 'Walk speed +1 unit/s.\nNoise hearing radius −3.',
+    synergy: '',
+    apply(cfg) { cfg.walkSpeed += 1.0; cfg.hearingRadius = Math.max(8, cfg.hearingRadius-3); },
+  },
+  {
+    key: 'last_breath', name: 'LAST BREATH',
+    desc: 'Survive one capture.\nSingle use per run.',
+    synergy: '',
+    apply(cfg) { cfg.lastBreath = true; },
+  },
+];
+
+// ─── DISPOSABLE ITEMS ────────────────────────────────────────────────────────
+const DISPOSABLE_POOL = [
+  {
+    key: 'sound_lure',
+    name: 'SOUND LURE',
+    icon: '◉',
+    desc: 'Deploy a noise emitter at your position.\nAttracts the entity for 8 seconds.',
+    ammo: 3,
+    use(pos) {
+      // Trigger a persistent noise source at pos for 8s
+      soundLures.push({ pos: pos.clone(), timer: 8.0 });
+      showAlert('LURE DEPLOYED', '#8f8');
+    }
+  },
+  {
+    key: 'static_burst',
+    name: 'STATIC BURST',
+    icon: '⚡',
+    desc: 'Emits a loud pulse that confuses the entity.\nStuns it for 4 seconds.',
+    ammo: 2,
+    use(pos) {
+      triggerNoise(pos, 28); // big noise to alert enemy
+      enemy.state = 'STUN'; enemy.alertTimer = 4.0;
+      showAlert('STATIC BURST', '#ff8');
+    }
+  },
+  {
+    key: 'echo_cloak',
+    name: 'ECHO CLOAK',
+    icon: '◌',
+    desc: 'Next 8 seconds: silent steps\nand scans make no noise.',
+    ammo: 4,
+    use(pos) {
+      runConfig._cloakTimer = 8.0;
+      showAlert('CLOAKED', '#0ff');
+    }
+  },
+  {
+    key: 'trip_wire',
+    name: 'TRIP WIRE',
+    icon: '≋',
+    desc: 'Places a sensor that alerts you\nwhen the entity crosses it.',
+    ammo: 3,
+    use(pos) {
+      tripWires.push({ pos: pos.clone(), triggered: false });
+      showAlert('WIRE SET', '#fa0');
+    }
+  },
+];
+
+// Active disposable state
+let currentDisposable = null; // { key, ammo }
+let soundLures = [];  // active sound lures: { pos, timer }
+let tripWires  = [];  // active trip wires:  { pos, triggered }
+let pendingUpgradeKey = null;
+let pendingDisposableKey = null;
+let currentUpgradeChoices = [];
+let currentDisposableChoices = [];
+
+// ═══════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════
+
+function isWall(c, r) {
+  if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return true;
+  return GRID[r][c] === '#';
+}
+
+function resolveCollision(pos, radius) {
+  let hitWall = false;
+  const c0 = Math.floor(pos.x/CELL), r0 = Math.floor(pos.z/CELL);
+  for (let dc = -1; dc <= 1; dc++) {
+    for (let dr = -1; dr <= 1; dr++) {
+      const c = c0+dc, r = r0+dr;
+      if (!isWall(c, r)) continue;
+      const wx0=c*CELL, wx1=wx0+CELL, wz0=r*CELL, wz1=wz0+CELL;
+      const nx=Math.max(wx0,Math.min(wx1,pos.x)), nz=Math.max(wz0,Math.min(wz1,pos.z));
+      const dx=pos.x-nx, dz=pos.z-nz;
+      const dist=Math.sqrt(dx*dx+dz*dz);
+      if (dist < radius && dist > 1e-5) {
+        const pen = radius-dist;
+        pos.x += (dx/dist)*pen; pos.z += (dz/dist)*pen;
+        hitWall = true;
+      }
+    }
+  }
+  return hitWall;
+}
+
+function dotColor(enemyDist) {
+  if (enemyDist < 5)  return new THREE.Color(0.38, 0.015, 0.015); // dark crimson — danger
+  if (enemyDist < 11) return new THREE.Color(0.65, 0.40, 0.00);   // dark amber — caution
+  return new THREE.Color(0.0, 0.55, 1.0);                          // blue — safe
+}
+
+// Straight-line wall occlusion test — returns false if any grid wall interrupts the path
+function hasLOS(fromPos, toPos) {
+  const steps = 28;
+  const dx = (toPos.x - fromPos.x) / steps;
+  const dz = (toPos.z - fromPos.z) / steps;
+  for (let i = 1; i < steps; i++) {
+    if (isWall(Math.floor((fromPos.x + dx*i) / CELL), Math.floor((fromPos.z + dz*i) / CELL))) return false;
+  }
+  return true;
+}
+
+// ═══════════════════════════════════════════════════════
+//  THREE.JS CORE
+// ═══════════════════════════════════════════════════════
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x000000);
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
+
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 180);
+
+// ─── Post-processing stack ───────────────────────────────────────────────────
+
+// Vignette + Film Grain shader
+const VignetteGrainShader = {
+  uniforms: {
+    tDiffuse:         { value: null },
+    time:             { value: 0 },
+    grain:            { value: 0.15 },
+    vignetteStrength: { value: 0.72 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float time;
+    uniform float grain;
+    uniform float vignetteStrength;
+    varying vec2 vUv;
+
+    // Two-octave value noise — organic, temporally stable film grain
+    vec2 _rng2(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453); }
+    float _vnoise(vec2 p){
+      vec2 i=floor(p), f=fract(p), u=f*f*(3.0-2.0*f);
+      float a=dot(_rng2(i          ),f          );
+      float b=dot(_rng2(i+vec2(1,0)),f-vec2(1,0));
+      float c=dot(_rng2(i+vec2(0,1)),f-vec2(0,1));
+      float d=dot(_rng2(i+vec2(1,1)),f-vec2(1,1));
+      return mix(mix(a,b,u.x),mix(c,d,u.x),u.y);
+    }
+
+    void main(){
+      vec4 color = texture2D(tDiffuse, vUv);
+      // Two octaves: fine detail + coarse drift — no static repetition pattern
+      float n = _vnoise(vUv * 540.0 + vec2(time*1.8, time*0.9)) * 0.65
+              + _vnoise(vUv * 230.0 + vec2(time*0.5, time*1.4)) * 0.35;
+      color.rgb += (n - 0.5) * grain;
+      // Radial vignette — heavier at corners
+      vec2 center = vUv - 0.5;
+      float vd = dot(center*1.7, center*1.7);
+      color.rgb *= max(0.0, 1.0 - vd * vignetteStrength);
+      gl_FragColor = color;
+    }
+  `
+};
+
+// Chromatic Aberration shader (intensity driven by JS uniform)
+const ChromaticAberrationShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    amount:   { value: 0.001 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float amount;
+    varying vec2 vUv;
+    void main(){
+      vec2 dir = normalize(vUv - 0.5);
+      float dist = length(vUv - 0.5);
+      float s = amount * dist * 4.0;
+      float r = texture2D(tDiffuse, vUv + dir*s*1.4).r;
+      float g = texture2D(tDiffuse, vUv).g;
+      float b = texture2D(tDiffuse, vUv - dir*s).b;
+      gl_FragColor = vec4(r,g,b,1.0);
+    }
+  `
+};
+
+// Glitch flash shader (triggered briefly on scan/detection)
+const GlitchShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    time:     { value: 0 },
+    intensity:{ value: 0 },  // 0 = off, 1 = full glitch
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float time;
+    uniform float intensity;
+    varying vec2 vUv;
+    float rand(vec2 co){ return fract(sin(dot(co,vec2(12.9898,78.233)))*43758.5453); }
+    void main(){
+      if(intensity < 0.01){ gl_FragColor = texture2D(tDiffuse,vUv); return; }
+      float block = floor(vUv.y * 24.0) / 24.0;
+      float r2 = rand(vec2(block, floor(time*30.0)));
+      vec2 uv2 = vUv;
+      if(r2 < intensity * 0.6){ uv2.x += (rand(vec2(block+0.1, time))-0.5)*0.12*intensity; }
+      vec4 color = texture2D(tDiffuse, uv2);
+      if(r2 < intensity * 0.3){
+        color.r = texture2D(tDiffuse, uv2 + vec2(0.02*intensity,0)).r;
+        color.b = texture2D(tDiffuse, uv2 - vec2(0.02*intensity,0)).b;
+      }
+      color.rgb = mix(color.rgb, color.gbr, intensity*0.15);
+      gl_FragColor = color;
+    }
+  `
+};
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(innerWidth, innerHeight), 1.4, 0.45, 0.05
+);
+composer.addPass(bloomPass);
+
+const vignetteGrainPass = new ShaderPass(VignetteGrainShader);
+composer.addPass(vignetteGrainPass);
+
+const caPass = new ShaderPass(ChromaticAberrationShader);
+composer.addPass(caPass);
+
+const glitchPass = new ShaderPass(GlitchShader);
+composer.addPass(glitchPass);
+
+// FilmPass — subtle scanlines give surveillance/VHS horror atmosphere
+const filmPass = new FilmPass(0.06, 0.38, 720, false);
+composer.addPass(filmPass);
+
+// SMAAPass — antialiasing last; smooths emissive dot edges on black background
+const smaaPass = new SMAAPass(innerWidth, innerHeight);
+composer.addPass(smaaPass);
+
+let glitchTimer = 0;    // seconds remaining in glitch effect
+let scanFlashTimer = 0; // bloom/CA spike on scan fire
+
+function triggerGlitch(duration) {
+  glitchTimer = duration || 0.35;
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+  smaaPass.setSize(innerWidth, innerHeight);
+});
+
+// ═══════════════════════════════════════════════════════
+//  LEVEL GEOMETRY
+// ═══════════════════════════════════════════════════════
+
+const wallMat  = new THREE.MeshBasicMaterial({ color: 0x040408 });
+const floorMat = new THREE.MeshBasicMaterial({ color: 0x030305 });
+
+let floorInstancedMesh = null;
+let pushPillars = []; // { pos: THREE.Vector3, mesh: Mesh, gridR, gridC }
+
+// Goal glow panel
+const goalMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(CELL*0.85, CELL*0.85),
+  new THREE.MeshBasicMaterial({ color: 0x001a0d }) // dark green floor panel
+);
+goalMesh.rotation.x = -Math.PI/2;
+goalMesh.position.set(goalCenter.x, 0.02, goalCenter.z);
+scene.add(goalMesh);
+
+// Goal point light — starts off, enabled when beacon is revealed by scan
+const goalLight = new THREE.PointLight(0x22ff66, 0, 5);
+goalLight.position.set(goalCenter.x, 1.2, goalCenter.z);
+scene.add(goalLight);
+
+// ─── Beacon Pillar at goal (warm orange — signals safety) ─────────────────
+const gracePillarGeo = new THREE.CylinderGeometry(0.04, 0.10, WALL_H * 0.88, 8);
+const gracePillarMat = new THREE.MeshBasicMaterial({ color: 0x00ff88, transparent: true, opacity: 0 }); // starts hidden
+const gracePillar = new THREE.Mesh(gracePillarGeo, gracePillarMat);
+gracePillar.position.set(goalCenter.x, WALL_H*0.44, goalCenter.z);
+scene.add(gracePillar);
+
+const graceHaloGeo = new THREE.RingGeometry(0.38, 0.56, 32);
+const graceHaloMat = new THREE.MeshBasicMaterial({ color: 0x88ff44, side: THREE.DoubleSide, transparent: true, opacity: 0 }); // starts hidden
+const graceHalo = new THREE.Mesh(graceHaloGeo, graceHaloMat);
+graceHalo.rotation.x = -Math.PI/2;
+graceHalo.position.set(goalCenter.x, 0.1, goalCenter.z);
+scene.add(graceHalo);
+
+const gracePillarLight = new THREE.PointLight(0x22ff66, 0, 10); // starts off
+gracePillarLight.position.set(goalCenter.x, 1.4, goalCenter.z);
+scene.add(gracePillarLight);
+
+// Beacon pulse rings — 3 expanding rings at staggered phases
+const BEACON_PULSE_N = 3;
+const beaconRings = [];
+for (let i = 0; i < BEACON_PULSE_N; i++) {
+  const rGeo = new THREE.RingGeometry(0.9, 1.08, 64);
+  const rMat = new THREE.MeshBasicMaterial({ color: 0x44ff88, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+  const rMesh = new THREE.Mesh(rGeo, rMat);
+  rMesh.rotation.x = -Math.PI / 2;
+  rMesh.position.set(goalCenter.x, 0.06, goalCenter.z);
+  scene.add(rMesh);
+  beaconRings.push({ mesh: rMesh, mat: rMat, phase: i / BEACON_PULSE_N });
+}
+
+// ─── Off-map Sanctuary Room ────────────────────────────────────────────────
+// Player teleports here between levels — no walls to clip through.
+const SANCT = new THREE.Vector3(-22, 0, -22);
+const SANCT_R = 5.5;
+
+const sanctFloor = new THREE.Mesh(
+  new THREE.CylinderGeometry(SANCT_R, SANCT_R, 0.12, 48),
+  new THREE.MeshBasicMaterial({ color: 0x0d0a06 })
+);
+sanctFloor.position.copy(SANCT);
+scene.add(sanctFloor);
+
+const sanctWall = new THREE.Mesh(
+  new THREE.CylinderGeometry(SANCT_R, SANCT_R, WALL_H, 48, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0x080604, side: THREE.BackSide })
+);
+sanctWall.position.set(SANCT.x, WALL_H/2, SANCT.z);
+scene.add(sanctWall);
+
+const sanctCeil = new THREE.Mesh(
+  new THREE.CylinderGeometry(SANCT_R, SANCT_R, 0.1, 48),
+  new THREE.MeshBasicMaterial({ color: 0x050402 })
+);
+sanctCeil.position.set(SANCT.x, WALL_H, SANCT.z);
+scene.add(sanctCeil);
+
+// Bonfire logs
+const logMat = new THREE.MeshBasicMaterial({ color: 0x1a0800 });
+const logGeo = new THREE.BoxGeometry(0.75, 0.11, 0.17);
+for (let i = 0; i < 3; i++) {
+  const log = new THREE.Mesh(logGeo, logMat);
+  log.position.set(SANCT.x, 0.08, SANCT.z);
+  log.rotation.y = (i / 3) * Math.PI;
+  scene.add(log);
+}
+// Resonance Core — blue pillar at sanctuary center
+const outerFlameMat = new THREE.MeshBasicMaterial({ color: 0x00ccff, transparent: true, opacity: 0.85 });
+const outerFlame = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.70, 8), outerFlameMat);
+outerFlame.position.set(SANCT.x, 0.38, SANCT.z);
+scene.add(outerFlame);
+// Inner core glow
+const innerFlameMat = new THREE.MeshBasicMaterial({ color: 0xaaeeff, transparent: true, opacity: 0.9 });
+const innerFlame = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.50, 6), innerFlameMat);
+innerFlame.position.set(SANCT.x, 0.34, SANCT.z);
+scene.add(innerFlame);
+
+// Resonance Core lights — 3 offset frequencies for pulsing blue ambience
+const bonfireLightA = new THREE.PointLight(0x0088ff, 0, 12);
+bonfireLightA.position.set(SANCT.x, 1.0, SANCT.z);
+scene.add(bonfireLightA);
+const bonfireLightB = new THREE.PointLight(0x00aaff, 0, 8);
+bonfireLightB.position.set(SANCT.x, 0.5, SANCT.z);
+scene.add(bonfireLightB);
+const bonfireLightC = new THREE.PointLight(0x00ccff, 0, 6);
+bonfireLightC.position.set(SANCT.x+0.2, 0.3, SANCT.z+0.1);
+scene.add(bonfireLightC);
+
+// Sanctuary pulse rings — 4 expanding rings radiating from core
+const SANCT_PULSE_N = 4;
+const sanctRings = [];
+for (let i = 0; i < SANCT_PULSE_N; i++) {
+  const srGeo = new THREE.RingGeometry(0.9, 1.08, 64);
+  const srMat = new THREE.MeshBasicMaterial({ color: 0x00aaff, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+  const srMesh = new THREE.Mesh(srGeo, srMat);
+  srMesh.rotation.x = -Math.PI / 2;
+  srMesh.position.set(SANCT.x, 0.06, SANCT.z);
+  scene.add(srMesh);
+  sanctRings.push({ mesh: srMesh, mat: srMat, phase: i / SANCT_PULSE_N });
+}
+
+// All sanctuary geometry visible only when in sanctuary
+let sanctuaryVisible = false;
+function setSanctuaryVisible(v) {
+  sanctuaryVisible = v;
+  [sanctFloor, sanctWall, sanctCeil, outerFlame, innerFlame].forEach(m => m.visible = v);
+  sanctRings.forEach(r => r.mesh.visible = v);
+  [bonfireLightA, bonfireLightB, bonfireLightC].forEach(l => l.intensity = v ? 1 : 0);
+}
+setSanctuaryVisible(false);
+
+// Walls
+const wallGeo    = new THREE.BoxGeometry(CELL, WALL_H, CELL);
+const wallMeshes = [];
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS; c++) {
+    if (GRID[r][c] === '#') {
+      const m = new THREE.Mesh(wallGeo, wallMat);
+      m.position.set(c*CELL+CELL/2, WALL_H/2, r*CELL+CELL/2);
+      scene.add(m); wallMeshes.push(m);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  DOT INDICATOR SYSTEM
+// ═══════════════════════════════════════════════════════
+
+let dots = [];
+let FLOOR_DOT_COUNT  = 0;
+let STATIC_DOT_COUNT = 0;
+let ENEMY_DOT_BASE   = 0;
+let DOT_TOTAL        = 0;
+
+const DIRS = [
+  { dc: 0, dr:-1, nx: 0, nz:-1, yaw: 0          },
+  { dc: 0, dr: 1, nx: 0, nz: 1, yaw: Math.PI     },
+  { dc:-1, dr: 0, nx:-1, nz: 0, yaw:-Math.PI/2  },
+  { dc: 1, dr: 0, nx: 1, nz: 0, yaw: Math.PI/2  },
+];
+
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS; c++) {
+    if (GRID[r][c] === '#') continue;
+    const bx=c*CELL, bz=r*CELL;
+    for (let dx=0.12; dx<CELL-0.05; dx+=DOT_SP)
+      for (let dz=0.12; dz<CELL-0.05; dz+=DOT_SP)
+        dots.push({ pos:new THREE.Vector3(bx+dx,0.03,bz+dz),
+          euler:new THREE.Euler(-Math.PI/2,0,0), timer:0,
+          maxTimer:DOT_LIFE*(0.82+Math.random()*0.36), _color:null });
+  }
+}
+FLOOR_DOT_COUNT = dots.length;
+
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS; c++) {
+    if (GRID[r][c] === '#') continue;
+    for (const d of DIRS) {
+      if (!isWall(c+d.dc, r+d.dr)) continue;
+      let fixedX=-1, fixedZ=-1, vMin, vMax;
+      if      (d.nz===-1){ fixedZ=r*CELL+0.05;       vMin=c*CELL; vMax=(c+1)*CELL; }
+      else if (d.nz=== 1){ fixedZ=(r+1)*CELL-0.05;   vMin=c*CELL; vMax=(c+1)*CELL; }
+      else if (d.nx===-1){ fixedX=c*CELL+0.05;       vMin=r*CELL; vMax=(r+1)*CELL; }
+      else               { fixedX=(c+1)*CELL-0.05;   vMin=r*CELL; vMax=(r+1)*CELL; }
+      for (let h=0.22; h<WALL_H-0.08; h+=DOT_SP)
+        for (let v=vMin+0.12; v<vMax-0.05; v+=DOT_SP)
+          dots.push({ pos:new THREE.Vector3(fixedX>=0?fixedX:v, h, fixedZ>=0?fixedZ:v),
+            euler:new THREE.Euler(0,d.yaw,0), timer:0,
+            maxTimer:DOT_LIFE*(0.82+Math.random()*0.36), _color:null });
+    }
+  }
+}
+STATIC_DOT_COUNT = dots.length;
+
+const ENEMY_DOT_N = 9;
+ENEMY_DOT_BASE = dots.length;
+for (let i=0; i<ENEMY_DOT_N; i++)
+  dots.push({ pos:new THREE.Vector3(0,0.06,0),
+    euler:new THREE.Euler(-Math.PI/2,0,0), timer:0, maxTimer:ENEMY_DOT_LIFE,
+    _color:new THREE.Color(0.38,0.015,0.015) });
+
+DOT_TOTAL = dots.length;
+
+const dotGeo  = new THREE.CircleGeometry(0.026, 5); // tiny — high DPI pixel feel
+const dotMat  = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+let   dotMesh = new THREE.InstancedMesh(dotGeo, dotMat, DOT_TOTAL);
+dotMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(dotMesh);
+
+const _dummy = new THREE.Object3D();
+const _BLACK  = new THREE.Color(0,0,0);
+const _tmp    = new THREE.Color();
+
+function initDotTransforms() {
+  for (let i=0; i<DOT_TOTAL; i++) {
+    const d = dots[i];
+    _dummy.position.copy(d.pos);
+    _dummy.rotation.copy(d.euler);
+    _dummy.updateMatrix();
+    dotMesh.setMatrixAt(i, _dummy.matrix);
+    dotMesh.setColorAt(i, _BLACK);
+  }
+  dotMesh.instanceMatrix.needsUpdate = true;
+  dotMesh.instanceColor.needsUpdate  = true;
+}
+initDotTransforms();
+
+// ── Maze generation & rebuild ─────────────────────────
+
+function generateMaze() {
+  const rows = ROWS, cols = COLS;
+
+  // 1. Seed: random fill ~44%, always wall at border
+  let g = Array.from({length: rows}, (_, r) =>
+    Array.from({length: cols}, (_, c) =>
+      (r === 0 || r === rows-1 || c === 0 || c === cols-1 || Math.random() < 0.44) ? 1 : 0
+    )
+  );
+
+  // 2. Cellular automata — 5 passes, B5678/S45678 rule (organic cave)
+  function wallCount(grid, r, c) {
+    let n = 0;
+    for (let dr = -1; dr <= 1; dr++)
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r+dr, nc = c+dc;
+        n += (nr < 0 || nr >= rows || nc < 0 || nc >= cols) ? 1 : grid[nr][nc];
+      }
+    return n;
+  }
+  for (let pass = 0; pass < 5; pass++) {
+    const next = g.map(row => [...row]);
+    for (let r = 1; r < rows-1; r++)
+      for (let c = 1; c < cols-1; c++) {
+        const w = wallCount(g, r, c);
+        next[r][c] = (g[r][c] === 1) ? (w >= 4 ? 1 : 0) : (w >= 5 ? 1 : 0);
+      }
+    g = next;
+  }
+
+  // 3. Place key positions — clear zones around them
+  // Player: bottom-right; Goal: top-left; Enemy: bottom-left (max diagonal from player, far column)
+  const pRow = rows-3, pCol = cols-4;
+  const gRow = 2,       gCol = 2;
+  const eRow = rows-3,  eCol = 2; // same row as player, opposite side — 18+ units apart
+  for (const [br, bc] of [[pRow,pCol],[gRow,gCol],[eRow,eCol]]) {
+    for (let dr = -2; dr <= 2; dr++)
+      for (let dc = -2; dc <= 2; dc++) {
+        const nr=br+dr, nc=bc+dc;
+        if (nr>0 && nr<rows-1 && nc>0 && nc<cols-1) g[nr][nc] = 0;
+      }
+  }
+
+  // 4. Flood-fill from pRow,pCol to find reachable cells
+  const visited = Array.from({length: rows}, () => new Array(cols).fill(false));
+  const queue = [[pRow, pCol]];
+  visited[pRow][pCol] = true;
+  while (queue.length) {
+    const [r, c] = queue.shift();
+    for (const [dr,dc] of [[0,1],[0,-1],[1,0],[-1,0]]) {
+      const nr=r+dr, nc=c+dc;
+      if (nr>=0&&nr<rows&&nc>=0&&nc<cols&&!visited[nr][nc]&&g[nr][nc]===0) {
+        visited[nr][nc] = true;
+        queue.push([nr, nc]);
+      }
+    }
+  }
+
+  // 5. Carve corridors from player to goal and enemy if not reachable
+  function carveTo(fromR, fromC, toR, toC) {
+    let r=fromR, c=fromC;
+    while (r !== toR || c !== toC) {
+      if (r !== toR) r += (toR > r ? 1 : -1);
+      else c += (toC > c ? 1 : -1);
+      if (r>0&&r<rows-1&&c>0&&c<cols-1) { g[r][c]=0; visited[r][c]=true; }
+    }
+  }
+  if (!visited[gRow][gCol])   carveTo(pRow, pCol, gRow, gCol);
+  if (!visited[eRow][eCol])   carveTo(pRow, pCol, eRow, eCol);
+
+  // 6. Add random organic pillars/clusters inside large open areas for character
+  for (let r = 3; r < rows-3; r += 3)
+    for (let c = 3; c < cols-3; c += 3)
+      if (g[r][c] === 0 && Math.random() < 0.06) {
+        // small pillar cluster
+        for (let dr = -1; dr <= 1; dr++)
+          for (let dc = -1; dc <= 1; dc++)
+            if (Math.random() < 0.5 && g[r+dr] && g[r+dr][c+dc] === 0)
+              g[r+dr][c+dc] = 1;
+      }
+
+  // 7. Convert 1/0 grid to #/. strings
+  return {
+    grid: g.map(row => row.map(v => v ? '#' : '.').join('')),
+    pRow, pCol, gRow, gCol, eRow, eCol
+  };
+}
+
+function rebuildDots() {
+  if (dotMesh) scene.remove(dotMesh);
+  dots = [];
+
+  for (let r=0;r<ROWS;r++)
+    for (let c=0;c<COLS;c++){
+      if(GRID[r][c]==='#') continue;
+      const bx=c*CELL, bz=r*CELL;
+      for(let dx=0.12;dx<CELL-0.05;dx+=DOT_SP)
+        for(let dz=0.12;dz<CELL-0.05;dz+=DOT_SP)
+          dots.push({pos:new THREE.Vector3(bx+dx,0.03,bz+dz),
+            euler:new THREE.Euler(-Math.PI/2,0,0),timer:0,
+            maxTimer:DOT_LIFE*(0.82+Math.random()*0.36),_color:null});
+    }
+  FLOOR_DOT_COUNT = dots.length;
+
+  for (let r=0;r<ROWS;r++)
+    for (let c=0;c<COLS;c++){
+      if(GRID[r][c]==='#') continue;
+      for(const d of DIRS){
+        if(!isWall(c+d.dc, r+d.dr)) continue;
+        let fixedX=-1,fixedZ=-1,vMin,vMax;
+        if      (d.nz===-1){fixedZ=r*CELL+0.05;     vMin=c*CELL;vMax=(c+1)*CELL;}
+        else if (d.nz=== 1){fixedZ=(r+1)*CELL-0.05; vMin=c*CELL;vMax=(c+1)*CELL;}
+        else if (d.nx===-1){fixedX=c*CELL+0.05;     vMin=r*CELL;vMax=(r+1)*CELL;}
+        else               {fixedX=(c+1)*CELL-0.05; vMin=r*CELL;vMax=(r+1)*CELL;}
+        for(let h=0.22;h<WALL_H-0.08;h+=DOT_SP)
+          for(let v=vMin+0.12;v<vMax-0.05;v+=DOT_SP)
+            dots.push({pos:new THREE.Vector3(fixedX>=0?fixedX:v,h,fixedZ>=0?fixedZ:v),
+              euler:new THREE.Euler(0,d.yaw,0),timer:0,
+              maxTimer:DOT_LIFE*(0.82+Math.random()*0.36),_color:null});
+      }
+    }
+  STATIC_DOT_COUNT = dots.length;
+  ENEMY_DOT_BASE   = dots.length;
+  for(let i=0;i<ENEMY_DOT_N;i++)
+    dots.push({pos:new THREE.Vector3(0,0.06,0),
+      euler:new THREE.Euler(-Math.PI/2,0,0),timer:0,maxTimer:ENEMY_DOT_LIFE,
+      _color:new THREE.Color(0.38,0.015,0.015)});
+  DOT_TOTAL = dots.length;
+  dotMesh   = new THREE.InstancedMesh(dotGeo, dotMat, DOT_TOTAL);
+  dotMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(dotMesh);
+  initDotTransforms();
+}
+
+function rebuildLevel(mazeResult) {
+  const {grid,pRow,pCol,gRow,gCol,eRow,eCol} = mazeResult;
+  GRID.length = 0;
+  grid.forEach(row => GRID.push(row));
+  wallMeshes.forEach(m => scene.remove(m));
+  wallMeshes.length = 0;
+  if (floorInstancedMesh) { scene.remove(floorInstancedMesh); floorInstancedMesh = null; }
+  // Count open cells for instanced floor
+  let openCount = 0;
+  for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++) if (GRID[r][c]!=='#') openCount++;
+  const floorTileGeo = new THREE.PlaneGeometry(CELL, CELL);
+  floorTileGeo.rotateX(-Math.PI/2);
+  const _floorMat = new THREE.MeshBasicMaterial({ color: 0x03030a });
+  floorInstancedMesh = new THREE.InstancedMesh(floorTileGeo, _floorMat, openCount);
+  const _fm = new THREE.Matrix4();
+  let fi = 0;
+  for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++) {
+    if (GRID[r][c]==='#') continue;
+    _fm.makeTranslation(c*CELL+CELL/2, 0.001, r*CELL+CELL/2);
+    floorInstancedMesh.setMatrixAt(fi++, _fm);
+  }
+  floorInstancedMesh.instanceMatrix.needsUpdate = true;
+  scene.add(floorInstancedMesh);
+  // Pushable pillars — placed on some open interior cells (not near key positions)
+  pushPillars.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
+  pushPillars = [];
+  const PILLAR_CHANCE = 0.045;
+  const pillarMat = new THREE.MeshBasicMaterial({ color: 0x060410 });
+  const pillarGeo = new THREE.CylinderGeometry(0.28, 0.34, WALL_H * 0.7, 7);
+  for (let r = 2; r < ROWS-2; r++) {
+    for (let c = 2; c < COLS-2; c++) {
+      if (GRID[r][c] !== '.') continue;
+      // Don't place on or near key positions
+      const wcx = c*CELL+CELL/2, wcz = r*CELL+CELL/2;
+      if (Math.abs(wcx - goalCenter.x) < CELL*3 && Math.abs(wcz - goalCenter.z) < CELL*3) continue;
+      if (Math.abs(wcx - playerStart.x) < CELL*3 && Math.abs(wcz - playerStart.z) < CELL*3) continue;
+      if (Math.random() < PILLAR_CHANCE) {
+        const mesh = new THREE.Mesh(pillarGeo, pillarMat);
+        mesh.position.set(wcx, WALL_H * 0.35, wcz);
+        scene.add(mesh);
+        pushPillars.push({ pos: new THREE.Vector3(wcx, 0, wcz), mesh, gridR: r, gridC: c });
+      }
+    }
+  }
+  for(let r=0;r<ROWS;r++)
+    for(let c=0;c<COLS;c++)
+      if(GRID[r][c]==='#'){
+        const m=new THREE.Mesh(wallGeo,wallMat);
+        m.position.set(c*CELL+CELL/2,WALL_H/2,r*CELL+CELL/2);
+        scene.add(m); wallMeshes.push(m);
+      }
+  playerStart.set(pCol*CELL+CELL/2, PLAYER_H, pRow*CELL+CELL/2);
+  goalCenter.set(gCol*CELL+CELL/2, 0, gRow*CELL+CELL/2);
+  goalMesh.position.set(goalCenter.x, 0.02, goalCenter.z);
+  goalLight.position.set(goalCenter.x, 1.2, goalCenter.z);
+  gracePillar.position.set(goalCenter.x, WALL_H*0.44, goalCenter.z);
+  graceHalo.position.set(goalCenter.x, 0.1, goalCenter.z);
+  gracePillarLight.position.set(goalCenter.x, 1.4, goalCenter.z);
+  beaconRings.forEach(r => r.mesh.position.set(goalCenter.x, 0.06, goalCenter.z));
+  enemyStart.set(eCol*CELL+CELL/2, PLAYER_H, eRow*CELL+CELL/2);
+  rebuildDots();
+}
+
+// ═══════════════════════════════════════════════════════
+//  SCAN RING
+// ═══════════════════════════════════════════════════════
+
+const ringGeo  = new THREE.RingGeometry(0.96, 1.04, 80);
+const ringMat  = new THREE.MeshBasicMaterial({ color:0x00ddff, side:THREE.DoubleSide, transparent:true, opacity:0 });
+const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+ringMesh.rotation.x = -Math.PI/2;
+ringMesh.position.y = 0.06;
+scene.add(ringMesh);
+
+// ═══════════════════════════════════════════════════════
+//  PLAYER
+// ═══════════════════════════════════════════════════════
+
+const playerPos   = playerStart.clone();
+let   playerYaw   = 0;
+let   playerPitch = -0.15;
+
+const playerGroup = new THREE.Group();
+// Slightly glowing blue-tinted player materials
+const _pMat0 = new THREE.MeshBasicMaterial({ color: 0x2c9cd6 }); // head
+const _pMat1 = new THREE.MeshBasicMaterial({ color: 0x145f89 }); // torso
+const _pMat2 = new THREE.MeshBasicMaterial({ color: 0x0b3550 }); // limbs
+// Head (slightly angular — not just a sphere)
+const _pH = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.18), _pMat0);
+_pH.position.set(0, 0.92, 0); playerGroup.add(_pH);
+// Torso
+const _pT = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.18), _pMat1);
+_pT.position.set(0, 0.54, 0); playerGroup.add(_pT);
+// Arm pivots (so rotation swings from shoulder)
+const _pLAP = new THREE.Group(); _pLAP.position.set(-0.22, 0.72, 0); playerGroup.add(_pLAP);
+const _pRAP = new THREE.Group(); _pRAP.position.set( 0.22, 0.72, 0); playerGroup.add(_pRAP);
+const _pLA = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.38, 0.10), _pMat2);
+_pLA.position.set(0, -0.19, 0); _pLAP.add(_pLA);
+const _pRA = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.38, 0.10), _pMat2);
+_pRA.position.set(0, -0.19, 0); _pRAP.add(_pRA);
+// Leg pivots (swing from hip)
+const _pLLP = new THREE.Group(); _pLLP.position.set(-0.10, 0.32, 0); playerGroup.add(_pLLP);
+const _pRLP = new THREE.Group(); _pRLP.position.set( 0.10, 0.32, 0); playerGroup.add(_pRLP);
+const _pLL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.40, 0.11), _pMat2);
+_pLL.position.set(0, -0.20, 0); _pLLP.add(_pLL);
+const _pRL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.40, 0.11), _pMat2);
+_pRL.position.set(0, -0.20, 0); _pRLP.add(_pRL);
+scene.add(playerGroup);
+playerGroup.visible = false;
+// Walk animation state
+let playerWalkPhase = 0;
+
+const selfLight = new THREE.PointLight(0x42cfff, 0.75, 4.0);
+playerGroup.add(selfLight);
+
+// ═══════════════════════════════════════════════════════
+//  ENEMY
+// ═══════════════════════════════════════════════════════
+
+const enemy = {
+  pos: enemyStart.clone(), state:'WANDER', targetPos:null,
+  wanderDir: new THREE.Vector3(1,0,0), wanderTimer:0, alertTimer:0, speed:0,
+  gracePeriod: 7.0, // seconds of immunity at level start — enemy wanders, ignores scans
+};
+
+const enemyGroup = new THREE.Group();
+const _eMat0 = new THREE.MeshBasicMaterial({ color: 0x200005 }); // head — dark crimson
+const _eMat1 = new THREE.MeshBasicMaterial({ color: 0x180003 }); // torso
+const _eMat2 = new THREE.MeshBasicMaterial({ color: 0x0f0002 }); // limbs
+// Elongated head with slight angular protrusions — alien/creature feel
+const _eH = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.28), _eMat0);
+_eH.position.set(0, 1.42, 0); enemyGroup.add(_eH);
+// Hunched wide torso
+const _eT = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.50, 0.28), _eMat1);
+_eT.position.set(0, 0.85, 0); enemyGroup.add(_eT);
+// Long reaching arms with pivots
+const _eLAP = new THREE.Group(); _eLAP.position.set(-0.36, 1.06, 0); enemyGroup.add(_eLAP);
+const _eRAP = new THREE.Group(); _eRAP.position.set( 0.36, 1.06, 0); enemyGroup.add(_eRAP);
+const _eLA = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.62, 0.12), _eMat2);
+_eLA.position.set(0, -0.31, 0); _eLAP.add(_eLA);
+const _eRA = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.62, 0.12), _eMat2);
+_eRA.position.set(0, -0.31, 0); _eRAP.add(_eRA);
+// Leg pivots
+const _eLLP = new THREE.Group(); _eLLP.position.set(-0.15, 0.60, 0); enemyGroup.add(_eLLP);
+const _eRLP = new THREE.Group(); _eRLP.position.set( 0.15, 0.60, 0); enemyGroup.add(_eRLP);
+const _eLL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.56, 0.15), _eMat2);
+_eLL.position.set(0, -0.28, 0); _eLLP.add(_eLL);
+const _eRL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.56, 0.15), _eMat2);
+_eRL.position.set(0, -0.28, 0); _eRLP.add(_eRL);
+scene.add(enemyGroup);
+let enemyWalkPhase = 0;
+
+// Extra enemies for higher levels
+const extraEnemies = [];   // { pos, state, wanderDir, wanderTimer, alertTimer, group, walkPhase }
+
+function createExtraEnemyGroup() {
+  const g = new THREE.Group();
+  const m0 = new THREE.MeshBasicMaterial({ color: 0x200005 });
+  const m1 = new THREE.MeshBasicMaterial({ color: 0x180003 });
+  const m2 = new THREE.MeshBasicMaterial({ color: 0x0f0002 });
+  const eH = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.38, 0.26), m0);
+  eH.position.set(0, 1.36, 0); g.add(eH);
+  const eT = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.24), m1);
+  eT.position.set(0, 0.82, 0); g.add(eT);
+  const lap = new THREE.Group(); lap.position.set(-0.32, 1.0, 0); g.add(lap);
+  const rap = new THREE.Group(); rap.position.set( 0.32, 1.0, 0); g.add(rap);
+  const la  = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.56, 0.11), m2); la.position.set(0,-0.28,0); lap.add(la);
+  const ra  = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.56, 0.11), m2); ra.position.set(0,-0.28,0); rap.add(ra);
+  const llp = new THREE.Group(); llp.position.set(-0.13, 0.56, 0); g.add(llp);
+  const rlp = new THREE.Group(); rlp.position.set( 0.13, 0.56, 0); g.add(rlp);
+  const ll  = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.50, 0.13), m2); ll.position.set(0,-0.25,0); llp.add(ll);
+  const rl  = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.50, 0.13), m2); rl.position.set(0,-0.25,0); rlp.add(rl);
+  scene.add(g);
+  return { group: g, lap, rap, llp, rlp };
+}
+
+function getExtraEnemyCount(level) {
+  if (level >= 9) return 3;
+  if (level >= 7) return 2;
+  if (level >= 4) return 1;
+  return 0;
+}
+
+function spawnExtraEnemies(level) {
+  // Remove old extra enemies
+  extraEnemies.forEach(e => scene.remove(e.group));
+  extraEnemies.length = 0;
+  const count = getExtraEnemyCount(level);
+  for (let i = 0; i < count; i++) {
+    const { group, lap, rap, llp, rlp } = createExtraEnemyGroup();
+    // Spread around the map edges — far from player start, never clustered
+    const angle = ((i + 0.5) / count) * Math.PI * 2 + Math.PI * 0.25;
+    const mapCx = COLS * CELL / 2, mapCz = ROWS * CELL / 2;
+    const spawnPos = new THREE.Vector3(
+      mapCx + Math.cos(angle) * (COLS * CELL * 0.32),
+      0,
+      mapCz + Math.sin(angle) * (ROWS * CELL * 0.32)
+    );
+    // Clamp inside map bounds and resolve collisions
+    spawnPos.x = Math.max(CELL*2, Math.min(COLS*CELL-CELL*2, spawnPos.x));
+    spawnPos.z = Math.max(CELL*2, Math.min(ROWS*CELL-CELL*2, spawnPos.z));
+    resolveCollision(spawnPos, 0.4);
+    extraEnemies.push({
+      pos: spawnPos,
+      state: 'WANDER',
+      wanderDir: new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)),
+      wanderTimer: 2 + Math.random() * 2,
+      alertTimer: 0,
+      group, lap, rap, llp, rlp,
+      walkPhase: Math.random() * Math.PI * 2,
+    });
+  }
+}
+
+function updateExtraEnemies(dt) {
+  for (const e of extraEnemies) {
+    if (e.state === 'STUN') {
+      e.alertTimer -= dt; if (e.alertTimer <= 0) e.state = 'WANDER';
+      continue;
+    }
+    const distToPlayer = e.pos.distanceTo(playerPos);
+    if (distToPlayer < 10 && hasLOS(e.pos, playerPos)) {
+      e.state = 'CHASE'; e.alertTimer = 3.0;
+    }
+    if (e.alertTimer > 0) e.alertTimer -= dt;
+    if (e.alertTimer <= 0 && e.state === 'CHASE') e.state = 'WANDER';
+
+    const prevPos = e.pos.clone();
+    if (e.state === 'CHASE') {
+      const dir = playerPos.clone().sub(e.pos).normalize();
+      e.pos.x += dir.x * runConfig.chaseSpeed * 0.85 * dt;
+      e.pos.z += dir.z * runConfig.chaseSpeed * 0.85 * dt;
+    } else {
+      e.wanderTimer -= dt;
+      if (e.wanderTimer <= 0) {
+        const ang = Math.random() * Math.PI * 2;
+        e.wanderDir.set(Math.sin(ang), 0, Math.cos(ang));
+        e.wanderTimer = 1.5 + Math.random() * 2;
+      }
+      e.pos.x += e.wanderDir.x * runConfig.wanderSpeed * dt;
+      e.pos.z += e.wanderDir.z * runConfig.wanderSpeed * dt;
+    }
+    resolveCollision(e.pos, 0.4);
+    e.group.position.set(e.pos.x, 0, e.pos.z);
+    // Face direction of movement
+    const moved = e.pos.clone().sub(prevPos);
+    if (moved.lengthSq() > 0.0001) e.group.rotation.y = Math.atan2(moved.x, moved.z);
+    // Walk anim
+    e.walkPhase += dt * (e.state === 'CHASE' ? 13 : 7);
+    const sw = Math.sin(e.walkPhase) * (e.state === 'CHASE' ? 0.6 : 0.35);
+    if (e.lap) e.lap.rotation.x =  sw;
+    if (e.rap) e.rap.rotation.x = -sw;
+    if (e.llp) e.llp.rotation.x = -sw;
+    if (e.rlp) e.rlp.rotation.x =  sw;
+    // Catch player
+    if (!gameOver && distToPlayer < 1.3) endGame(false);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  SCAN STATE
+// ═══════════════════════════════════════════════════════
+
+const scan = {
+  active:false, origin:new THREE.Vector3(), radius:0, prevRadius:0,
+  cooldown:0, pulsesLeft:1, yaw:0,
+};
+let beaconRevealTimer = 0; // counts down; beacon only visible while > 0
+
+// Death tackle animation state
+const deathAnim = {
+  active: false,
+  phase: 'none',   // 'impact' | 'spin' | 'fall' | 'fadeout'
+  timer: 0,
+  startYaw: 0,
+  startPitch: 0,
+  startPos: new THREE.Vector3(),
+  enemyDir: new THREE.Vector3(),
+};
+
+function fireScan() {
+  if (scan.active || scan.cooldown > 0) return;
+  scan.active     = true;
+  scan.origin.copy(playerPos);
+  scan.radius     = 0.5;
+  scan.prevRadius = 0;
+  scan.yaw        = playerYaw;
+  scan.pulsesLeft = runConfig.scanDouble ? 2 : 1;
+  ringMesh.position.set(scan.origin.x, 0.06, scan.origin.z);
+  ringMesh.scale.setScalar(0.5);
+  ringMat.opacity = 0.55;
+  runState.stats.scansUsed++;
+  scanFlashTimer = 0.55; // bloom/CA spike — scan should feel violent
+
+  // ── UNIQUE IDEA #1: Scan = Monster's Compass ────────────
+  // Every scan immediately betrays your position — but not during grace period.
+  if (!runConfig.scanSilent && !(runConfig._cloakTimer > 0) && enemy.gracePeriod <= 0) {
+    enemy.state     = 'CHASE';
+    enemy.targetPos = playerPos.clone();
+    enemy.alertTimer = 6.0;
+    runState.stats.timesHeard++;
+    triggerGlitch(0.25);
+    showAlert('! SIGNAL EMITTED — IT HEARD YOU !', '#960');
+  }
+
+  playSound('scan');
+}
+
+// ═══════════════════════════════════════════════════════
+//  INPUT
+// ═══════════════════════════════════════════════════════
+
+const keys = {};
+let mouseDX=0, mouseDY=0, pointerLocked=false;
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code) && e.preventDefault();
+  if (e.code === 'KeyF' && gameStarted && !gameOver && !gamePaused && currentDisposable && currentDisposable.ammo > 0) {
+    const def = DISPOSABLE_POOL.find(d => d.key === currentDisposable.key);
+    if (def) {
+      def.use(playerPos);
+      currentDisposable.ammo--;
+      updateDisposableHUD();
+      if (currentDisposable.ammo <= 0) currentDisposable.ammo = 0;
+    }
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code]=false; });
+
+document.addEventListener('pointerlockchange', () => {
+  pointerLocked = document.pointerLockElement === renderer.domElement;
+  document.getElementById('relock-msg').style.opacity = pointerLocked ? '0' : '1';
+});
+renderer.domElement.addEventListener('click', () => {
+  if (gameStarted && !gameOver && graceState.phase==='none') renderer.domElement.requestPointerLock();
+});
+document.addEventListener('mousemove', e => {
+  if (!pointerLocked) return;
+  mouseDX += e.movementX; mouseDY += e.movementY;
+});
+
+// ═══════════════════════════════════════════════════════
+//  NOISE & GAME STATE
+// ═══════════════════════════════════════════════════════
+
+let gameStarted=false, gameOver=false, gamePaused=false;
+let lastTime=0, lastNoisePing=-999;
+const alertEl    = document.getElementById('alert-msg');
+const scanFillEl = document.getElementById('scan-fill');
+
+function showAlert(msg, color) {
+  alertEl.textContent = msg;
+  alertEl.style.color = color;
+  alertEl.style.textShadow = `0 0 12px ${color}`;
+  alertEl.style.opacity = '1';
+  clearTimeout(alertEl._t);
+  alertEl._t = setTimeout(()=>{ alertEl.style.opacity='0'; }, 2200);
+}
+
+function triggerNoise(origin, hearingRadius) {
+  const now = performance.now();
+  if (now - lastNoisePing < 600) return;
+  lastNoisePing = now;
+  const d = origin.distanceTo(enemy.pos);
+  if (d < hearingRadius) {
+    enemy.state     = 'CHASE';
+    enemy.targetPos = origin.clone();
+    enemy.alertTimer = 5.0;
+    showAlert('! SOUND DETECTED !', '#922');
+    triggerGlitch(0.2);
+    runState.stats.timesHeard++;
+    playSound('alert');
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  HOWLER.JS — SPATIAL 3D AUDIO
+// ═══════════════════════════════════════════════════════
+
+let howlerReady = false;
+let howlScan, howlAlert, howlWallbump, howlAmbient;
+
+function initHowler() {
+  if (howlerReady || typeof Howl === 'undefined') return;
+  howlerReady = true;
+
+  howlScan = new Howl({ src: ['music/scan.mp3'], volume: 0.7 });
+
+  // Alert and wallbump get HRTF spatial positioning
+  const spatialCfg = { panningModel: 'HRTF', distanceModel: 'exponential', rolloffFactor: 1.4, refDistance: 3 };
+  howlAlert = new Howl({ src: ['music/alert.mp3'], volume: 0.85, pannerAttr: spatialCfg });
+  howlWallbump = new Howl({ src: ['music/wallbump.m4a'], volume: 0.5, pannerAttr: spatialCfg });
+  howlAmbient = new Howl({ src: ['music/ambient.mp3'], volume: 0.55, loop: true });
+}
+
+function updateSpatialAudio() {
+  if (!howlerReady) return;
+  // Move listener to player's world position
+  Howler.pos(playerPos.x, PLAYER_H, playerPos.z);
+  // Orient listener to match camera facing direction
+  const fx = -Math.sin(playerYaw), fz = -Math.cos(playerYaw);
+  Howler.orientation(fx, 0, fz, 0, 1, 0);
+}
+
+// ═══════════════════════════════════════════════════════
+//  WEB AUDIO API — PROCEDURAL SOUNDS
+// ═══════════════════════════════════════════════════════
+
+let audioCtx = null;
+let ambientDroneNodes = null;
+
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+let wallbumpCooldown = 0; // prevents wall-bump sound from stacking on repeated collision frames
+
+// Monster proximity drone — grows louder as enemy closes in
+let monsterDroneCtx = null, monsterDroneGain = null, monsterDroneOsc = null;
+let monsterDroneReady = false;
+
+function initMonsterDrone() {
+  if (monsterDroneReady) return;
+  try {
+    monsterDroneCtx  = new (window.AudioContext || window.webkitAudioContext)();
+    const osc1 = monsterDroneCtx.createOscillator();
+    const osc2 = monsterDroneCtx.createOscillator();
+    const lfo  = monsterDroneCtx.createOscillator();
+    const lfoG = monsterDroneCtx.createGain();
+    const filt = monsterDroneCtx.createBiquadFilter();
+    monsterDroneGain = monsterDroneCtx.createGain();
+    osc1.type = 'sawtooth'; osc1.frequency.value = 42;
+    osc2.type = 'sine';     osc2.frequency.value = 44.8;
+    lfo.type  = 'sine';     lfo.frequency.value  = 0.22;
+    lfoG.gain.value = 3;
+    filt.type = 'lowpass';  filt.frequency.value = 180;
+    lfo.connect(lfoG); lfoG.connect(osc1.frequency);
+    osc1.connect(filt); osc2.connect(filt);
+    filt.connect(monsterDroneGain);
+    monsterDroneGain.gain.value = 0;
+    monsterDroneGain.connect(monsterDroneCtx.destination);
+    osc1.start(); osc2.start(); lfo.start();
+    monsterDroneOsc = osc1;
+    monsterDroneReady = true;
+  } catch(e) {}
+}
+
+function updateMonsterDrone(dt) {
+  if (!monsterDroneReady || !gameStarted || gameOver) return;
+  const dist = playerPos.distanceTo(enemy.pos);
+  const MAX_DIST = 20;
+  const target = Math.max(0, Math.min(0.28, (1 - dist / MAX_DIST) * 0.28));
+  // smooth approach
+  if (monsterDroneGain) {
+    const cur = monsterDroneGain.gain.value;
+    monsterDroneGain.gain.value = cur + (target - cur) * Math.min(1, dt * 2.5);
+  }
+}
+
+function playSound(type) {
+  // Wall bump debounce — only fire once per 1.6s
+  if (type === 'wallbump') {
+    if (wallbumpCooldown > 0) return;
+    wallbumpCooldown = 1.6;
+  }
+  // Howler spatial audio (preferred) — positions alert/wallbump in 3D world space
+  if (typeof Howl !== 'undefined') {
+    if (!howlerReady) initHowler();
+    if (type === 'scan' && howlScan) {
+      howlScan.play(); return;
+    }
+    if (type === 'alert' && howlAlert) {
+      const id = howlAlert.play();
+      howlAlert.pos(enemy.pos.x, PLAYER_H, enemy.pos.z, id);
+      return;
+    }
+    if (type === 'wallbump' && howlWallbump) {
+      const id = howlWallbump.play();
+      howlWallbump.pos(playerPos.x, PLAYER_H, playerPos.z, id);
+      return;
+    }
+  }
+  // HTML audio / Web Audio procedural fallback
+  const idMap = { scan:'audio-scan', alert:'audio-alert', wallbump:'audio-wallbump', sanctuary:'audio-sanctuary' };
+  const id = idMap[type] || 'audio-ambient';
+  const vol = { scan:0.7, alert:0.8, wallbump:0.45, sanctuary:0.5 };
+  const htmlAudio = document.getElementById(id);
+  if (htmlAudio && htmlAudio.src) {
+    htmlAudio.volume = vol[type] || 0.55;
+    if (type !== 'sanctuary') htmlAudio.currentTime = 0; // don't seek loops
+    htmlAudio.play().catch(()=>{});
+    return;
+  }
+  // Web Audio procedural fallback
+  const ctx = ensureAudioCtx();
+  if (type === 'scan') {
+    const osc  = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.setValueAtTime(1600, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(380, ctx.currentTime+0.5);
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.7);
+    osc.start(); osc.stop(ctx.currentTime+0.7);
+  } else if (type === 'alert') {
+    [78, 117, 153].forEach(freq => {
+      const osc=ctx.createOscillator(), gain=ctx.createGain();
+      osc.type='sawtooth'; osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value=freq;
+      gain.gain.setValueAtTime(0.1, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.9);
+      osc.start(); osc.stop(ctx.currentTime+0.9);
+    });
+  }
+}
+
+function startAmbientDrone() {
+  if (ambientDroneNodes) return;
+  // Use Howler for ambient if available (better mixing with spatial sounds)
+  if (typeof Howl !== 'undefined') {
+    if (!howlerReady) initHowler();
+    if (howlAmbient) {
+      howlAmbient.play();
+      ambientDroneNodes = { howler: true };
+      return;
+    }
+  }
+  const htmlAmbient = document.getElementById('audio-ambient');
+  if (htmlAmbient && htmlAmbient.src) {
+    htmlAmbient.volume = 0.55;
+    htmlAmbient.play().catch(()=>{});
+    ambientDroneNodes = { html: true };
+    return;
+  }
+  const ctx = ensureAudioCtx();
+  const osc1=ctx.createOscillator(), osc2=ctx.createOscillator();
+  const lfo=ctx.createOscillator(), lfoGain=ctx.createGain();
+  const masterGain=ctx.createGain();
+  osc1.type='sine'; osc1.frequency.value=52;
+  osc2.type='sine'; osc2.frequency.value=54.8;
+  lfo.type='sine'; lfo.frequency.value=0.3;
+  lfoGain.gain.value=3;
+  lfo.connect(lfoGain); lfoGain.connect(osc1.frequency);
+  osc1.connect(masterGain); osc2.connect(masterGain);
+  masterGain.gain.value=0.055;
+  masterGain.connect(ctx.destination);
+  osc1.start(); osc2.start(); lfo.start();
+  ambientDroneNodes = { osc1, osc2, lfo, masterGain };
+}
+
+// ═══════════════════════════════════════════════════════
+//  UPDATE — PLAYER
+// ═══════════════════════════════════════════════════════
+
+function updatePlayer(dt) {
+  if (graceState.phase !== 'none') return;
+  if (pointerLocked) {
+    const SENS = 0.0025; // slightly higher — orbiting the full view needs less drag
+    playerYaw -= mouseDX * SENS;
+    // no pitch — top-down camera keeps fixed elevation
+  }
+  mouseDX = mouseDY = 0;
+
+  const fwd  =new THREE.Vector3(-Math.sin(playerYaw),0,-Math.cos(playerYaw));
+  const right=new THREE.Vector3( Math.cos(playerYaw),0,-Math.sin(playerYaw));
+  const dir  =new THREE.Vector3();
+  if(keys['KeyW']||keys['ArrowUp'])    dir.add(fwd);
+  if(keys['KeyS']||keys['ArrowDown'])  dir.sub(fwd);
+  if(keys['KeyA']||keys['ArrowLeft'])  dir.sub(right);
+  if(keys['KeyD']||keys['ArrowRight']) dir.add(right);
+  dir.normalize();
+
+  const canSprint=!runConfig.silentStep&&(keys['ShiftLeft']||keys['ShiftRight']);
+  const speed=canSprint?runConfig.sprintSpeed:runConfig.walkSpeed;
+  playerPos.x += dir.x*speed*dt;
+  playerPos.z += dir.z*speed*dt;
+
+  if(dir.lengthSq()>0.05){
+    const pushed = checkPillarPush(playerPos, new THREE.Vector3(playerPos.x + dir.x*speed*dt + dir.x*0.6, 0, playerPos.z + dir.z*speed*dt + dir.z*0.6));
+    const hit=resolveCollision(playerPos,PLAYER_R);
+    if(hit&&!runConfig.silentStep&&!(runConfig._cloakTimer>0)){ triggerNoise(playerPos,runConfig.hearingRadius); playSound('wallbump'); }
+  } else {
+    resolveCollision(playerPos,PLAYER_R);
+  }
+  playerGroup.position.set(playerPos.x,0,playerPos.z);
+  playerGroup.rotation.y = playerYaw;
+  if(scan.cooldown>0) scan.cooldown=Math.max(0,scan.cooldown-dt);
+  if(wallbumpCooldown>0) wallbumpCooldown=Math.max(0,wallbumpCooldown-dt);
+
+  // Passive auto-scan — fires automatically when cooldown expires, no input needed
+  if(!scan.active && scan.cooldown<=0) fireScan();
+}
+
+// ═══════════════════════════════════════════════════════
+//  UPDATE — SCAN PULSE
+// ═══════════════════════════════════════════════════════
+
+function updateScan(dt) {
+  if(runConfig.echoMapActive){
+    runConfig.echoMapTimer -= dt;
+    if(runConfig.echoMapTimer<=0){
+      runConfig.echoMapTimer=8.0;
+      const echoCol=new THREE.Color(0.0,0.28,0.45);
+      for(let i=0;i<STATIC_DOT_COUNT;i++){
+        const dist=dots[i].pos.distanceTo(playerPos);
+        if(dist<SCAN_MAX_R){ dots[i]._color=echoCol; dots[i].timer=runConfig.dotLife*0.5; }
+      }
+    }
+  }
+  if(!scan.active) return;
+
+  scan.prevRadius = scan.radius;
+  scan.radius    += SCAN_SPEED*dt;
+  ringMesh.scale.setScalar(scan.radius);
+  ringMat.opacity = Math.max(0, 0.55*(1-scan.radius/runConfig.scanMaxR));
+
+  // Facing direction vector
+  const scanFwd = new THREE.Vector3(-Math.sin(scan.yaw), 0, -Math.cos(scan.yaw));
+
+  let beamFwd=null;
+  if(runConfig.scanIsBeam) beamFwd = scanFwd.clone();
+
+  // LOS check once — enemy color only shown when wall doesn't block the path
+  const enemyScanLOS = hasLOS(scan.origin, enemy.pos);
+
+  const rLo=scan.prevRadius, rHi=scan.radius;
+  for(let i=0;i<STATIC_DOT_COUNT;i++){
+    const dot=dots[i];
+    const dist=dot.pos.distanceTo(scan.origin);
+    if(dist<rLo||dist>=rHi) continue;
+
+    const toDot=new THREE.Vector3(dot.pos.x-scan.origin.x,0,dot.pos.z-scan.origin.z);
+    const dotDist2D = toDot.length();
+
+    if(beamFwd){
+      if(dotDist2D>0.01){
+        toDot.normalize();
+        if(toDot.dot(beamFwd)<Math.cos(runConfig.scanBeamHalfAngle)) continue;
+      }
+    }
+
+    // Only show red/yellow threat coloring when enemy is in direct line-of-sight
+    const eDist = enemyScanLOS ? dot.pos.distanceTo(enemy.pos) : Infinity;
+    dot._color=dotColor(eDist);
+
+    // ── Directional life weighting ─────────────────────────────────────
+    // Omni upgrade or beam mode = full life everywhere.
+    // Default: front hemisphere is full life; behind fades much faster.
+    let lifeMult = 1.0;
+    if(!runConfig.scanOmni && !runConfig.scanIsBeam && dotDist2D > 0.1){
+      const cosA = toDot.normalize().dot(scanFwd); // 1=fwd, 0=side, -1=behind
+      lifeMult = Math.max(0.14, 0.14 + (cosA + 1.0) * 0.43); // fwd≈1.0 side≈0.57 behind≈0.14
+    }
+    dot.timer = dot.maxTimer * lifeMult;
+
+    // ── UNIQUE IDEA #2: Acoustic Echo Bounce ────────────────
+    // Wall-face dots re-emit a secondary pulse into adjacent open space,
+    // illuminating floor dots around corners (acoustic diffraction).
+    if(i>=FLOOR_DOT_COUNT){
+      const BOUNCE_R=2.4;
+      for(let j=0;j<FLOOR_DOT_COUNT;j++){
+        if(dots[j].timer>0) continue;
+        const bd=dots[j].pos.distanceTo(dot.pos);
+        if(bd<BOUNCE_R){
+          const eD=dots[j].pos.distanceTo(enemy.pos);
+          dots[j]._color=dotColor(eD);
+          dots[j].timer=runConfig.dotLife*0.55;
+        }
+      }
+    }
+  }
+
+  // Beacon reveal: check if the expanding ring sweeps over the goal position
+  {
+    const toGoal = new THREE.Vector3(goalCenter.x - scan.origin.x, 0, goalCenter.z - scan.origin.z);
+    const beaconDist = toGoal.length();
+    if (beaconDist >= scan.prevRadius && beaconDist < scan.radius) {
+      let lifeMult = 1.0;
+      if (!runConfig.scanOmni && !runConfig.scanIsBeam && beaconDist > 0.1) {
+        const cosA = toGoal.clone().normalize().dot(scanFwd);
+        lifeMult = Math.max(0.14, 0.14 + (cosA + 1.0) * 0.43);
+      }
+      beaconRevealTimer = runConfig.dotLife * 2.2 * lifeMult; // lingers longer than dots
+    }
+  }
+
+  if(scan.radius>=runConfig.scanMaxR){
+    scan.pulsesLeft--;
+    if(scan.pulsesLeft>0){
+      scan.radius=0.5; scan.prevRadius=0;
+      ringMesh.scale.setScalar(0.5); ringMat.opacity=0.55;
+    } else {
+      scan.active=false; scan.cooldown=runConfig.scanCD; ringMat.opacity=0;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  UPDATE — DOTS
+// ═══════════════════════════════════════════════════════
+
+function updateDots(dt) {
+  const now=performance.now()*0.001;
+  // Enemy orbit dots — always visible when player has direct LOS to enemy, hidden through walls
+  const enemyDotLOS = gameStarted && !gameOver && hasLOS(playerPos, enemy.pos);
+  for(let i=ENEMY_DOT_BASE;i<DOT_TOTAL;i++){
+    const idx=i-ENEMY_DOT_BASE;
+    const angle=(idx/ENEMY_DOT_N)*Math.PI*2+now*0.9;
+    dots[i].pos.set(enemy.pos.x+Math.cos(angle)*0.55, 0.06, enemy.pos.z+Math.sin(angle)*0.55);
+    _dummy.position.copy(dots[i].pos);
+    _dummy.rotation.set(-Math.PI/2,0,0);
+    _dummy.updateMatrix();
+    dotMesh.setMatrixAt(i,_dummy.matrix);
+    if (enemyDotLOS) {
+      const flicker = 0.50 + 0.50 * Math.sin(now * 24.0 + idx * 1.83);
+      _tmp.setRGB(0.40 * flicker, 0.01 * flicker, 0.01 * flicker);
+      dotMesh.setColorAt(i, _tmp);
+    } else {
+      dotMesh.setColorAt(i, _BLACK);
+    }
+  }
+  for(let i=0;i<DOT_TOTAL;i++){
+    const dot=dots[i];
+    if(dot.timer<=0) continue;
+    dot.timer-=dt;
+    if(dot.timer<=0){ dot.timer=0; dotMesh.setColorAt(i,_BLACK); }
+    else if(dot._color){
+      const t=dot.timer/dot.maxTimer;
+      // Hold full brightness, then ease down
+      let bright = t > 0.28 ? 1.0 : t * (1/0.28);
+      // Individual fizzle: each dot flickers differently in final 20% of life
+      if(t < 0.20){
+        // Unique noise per dot index and time — organic, not synchronized
+        const flicker = Math.sin(now * 31.7 + i * 2.399) * 0.5 + 0.5;
+        bright *= 0.3 + flicker * 0.7;
+      }
+      _tmp.copy(dot._color).multiplyScalar(bright);
+      dotMesh.setColorAt(i,_tmp);
+    }
+  }
+  dotMesh.instanceMatrix.needsUpdate=true;
+  dotMesh.instanceColor.needsUpdate=true;
+}
+
+// ═══════════════════════════════════════════════════════
+//  UPDATE — ENEMY AI
+// ═══════════════════════════════════════════════════════
+
+function updateEnemy(dt) {
+  // Tick down grace period — enemy just wanders while active
+  if (enemy.gracePeriod > 0) {
+    enemy.gracePeriod = Math.max(0, enemy.gracePeriod - dt);
+    if (enemy.state === 'CHASE' || enemy.state === 'ALERT') {
+      enemy.state = 'WANDER'; // snap back to wander during grace
+    }
+  }
+  const prevPos=enemy.pos.clone();
+  if(enemy.state==='CHASE'||enemy.state==='ALERT'){
+    enemy.alertTimer-=dt;
+    if(enemy.alertTimer<=0){ enemy.state='WANDER'; enemy.targetPos=null; }
+    if(enemy.targetPos){
+      const toTarget=enemy.targetPos.clone().sub(enemy.pos);
+      toTarget.y=0;
+      const distToTarget=toTarget.length();
+      if(distToTarget<0.6){
+        if(enemy.state==='CHASE'){ enemy.state='ALERT'; enemy.alertTimer=3.5; }
+        else { enemy.state='WANDER'; enemy.targetPos=null; }
+      } else {
+        toTarget.normalize();
+        const spd=enemy.state==='CHASE'?runConfig.chaseSpeed:runConfig.alertSpeed;
+        enemy.pos.x+=toTarget.x*spd*dt; enemy.pos.z+=toTarget.z*spd*dt;
+      }
+    }
+  } else {
+    enemy.wanderTimer-=dt;
+    if(enemy.wanderTimer<=0){
+      const ang=Math.random()*Math.PI*2;
+      enemy.wanderDir.set(Math.sin(ang),0,Math.cos(ang));
+      enemy.wanderTimer=2.5+Math.random()*3.5;
+    }
+    enemy.pos.x+=enemy.wanderDir.x*runConfig.wanderSpeed*dt;
+    enemy.pos.z+=enemy.wanderDir.z*runConfig.wanderSpeed*dt;
+  }
+  resolveCollision(enemy.pos,ENEMY_R);
+  // Enemies can't push pillars — they path around them
+  for (const p of pushPillars) {
+    const dx=enemy.pos.x-p.pos.x, dz=enemy.pos.z-p.pos.z;
+    const d=Math.sqrt(dx*dx+dz*dz);
+    if(d<0.5&&d>0) { enemy.pos.x+=dx/d*0.5; enemy.pos.z+=dz/d*0.5; }
+  }
+  if(enemy.state==='WANDER'&&enemy.pos.distanceTo(prevPos)<0.01*dt*60){
+    const ang=Math.random()*Math.PI*2;
+    enemy.wanderDir.set(Math.sin(ang),0,Math.cos(ang));
+    enemy.wanderTimer=1.5+Math.random()*2;
+  }
+  enemyGroup.position.set(enemy.pos.x,0,enemy.pos.z);
+  if(!gameOver&&playerPos.distanceTo(enemy.pos)<1.3) endGame(false);
+}
+
+// ═══════════════════════════════════════════════════════
+//  BONFIRE / SANCTUARY STATE MACHINE
+//  Flow: beacon reached → fade out → teleport to off-map
+//  sanctuary room → camera pullback → upgrade screen →
+//  upgrade selected → fade out → next level → fade in
+// ═══════════════════════════════════════════════════════
+
+const graceState = {
+  phase: 'none', // none | pullback | hold | upgrade | pushback
+  timer: 0,
+  thirdCamPos: new THREE.Vector3(),
+  fpsCamTarget: new THREE.Vector3(), // where FPS returns to after sanctuary
+};
+
+// Sanctuary player position: 2 units south of bonfire, facing it
+const SANCT_PLAYER = new THREE.Vector3(SANCT.x, PLAYER_H, SANCT.z + 2.2);
+// Third-person camera: behind + above sanctuary player, looking at fire
+const SANCT_CAM_THIRD = new THREE.Vector3(SANCT.x, PLAYER_H + 2.6, SANCT.z + 5.5);
+const SANCT_CAM_FPS   = new THREE.Vector3(SANCT.x, PLAYER_H, SANCT.z + 2.2);
+
+// Fade helpers
+const fadeEl = document.getElementById('fade-overlay');
+function doFadeOut(cb, ms=700) {
+  fadeEl.style.transition = `opacity ${ms}ms`;
+  fadeEl.style.opacity = '1';
+  fadeEl.style.pointerEvents = 'all';
+  setTimeout(cb, ms + 60);
+}
+function doFadeIn(ms=700) {
+  fadeEl.style.transition = `opacity ${ms}ms`;
+  setTimeout(() => { fadeEl.style.opacity='0'; fadeEl.style.pointerEvents='none'; }, 50);
+}
+
+function startGraceSite() {
+  if (graceState.phase !== 'none') return;
+  gamePaused = true;
+  document.exitPointerLock && document.exitPointerLock();
+
+  // Show discovery message briefly
+  const graceOverlay = document.getElementById('grace-overlay');
+  const graceMsg     = document.getElementById('grace-msg');
+  graceOverlay.style.display = 'flex';
+  graceMsg.classList.add('show');
+
+  // Play sanctuary music
+  const sanctAudio = document.getElementById('audio-sanctuary');
+  if (sanctAudio && sanctAudio.src) { sanctAudio.volume=0.5; sanctAudio.play().catch(()=>{}); }
+
+  // Fade to black, then teleport into sanctuary
+  setTimeout(() => {
+    doFadeOut(() => {
+      // Teleport player into sanctuary
+      playerPos.copy(SANCT_PLAYER);
+      playerYaw = Math.PI; // face toward bonfire (south)
+      playerPitch = -0.1;
+      playerGroup.position.set(SANCT_PLAYER.x, 0, SANCT_PLAYER.z);
+      playerGroup.rotation.y = Math.PI;
+      playerGroup.visible = true;
+
+      // Position camera at FPS location in sanctuary
+      camera.position.copy(SANCT_CAM_FPS);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = Math.PI;
+      camera.rotation.x = -0.1;
+
+      // Show sanctuary, hide beacon pillar during this
+      setSanctuaryVisible(true);
+
+      // Fade back in
+      doFadeIn(800);
+
+      // Start pullback after fade-in settles
+      setTimeout(() => {
+        graceMsg.classList.remove('show');
+        setTimeout(()=>{ graceOverlay.style.display='none'; }, 900);
+        graceState.phase = 'pullback';
+        graceState.timer = 0;
+        graceState.thirdCamPos.copy(SANCT_CAM_THIRD);
+      }, 900);
+    }, 700);
+  }, 1200); // show message for 1.2s first
+}
+
+function updateGraceSite(dt) {
+  if (graceState.phase === 'none') return;
+
+  if (graceState.phase === 'pullback') {
+    graceState.timer += dt;
+    const t = Math.min(1, graceState.timer / 2.0);
+    const ease = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+    camera.position.lerpVectors(SANCT_CAM_FPS, SANCT_CAM_THIRD, ease);
+    camera.lookAt(SANCT.x, 0.5, SANCT.z);
+    if (t >= 1) { graceState.phase = 'hold'; graceState.timer = 0; }
+
+  } else if (graceState.phase === 'hold') {
+    graceState.timer += dt;
+    camera.position.copy(SANCT_CAM_THIRD);
+    camera.lookAt(SANCT.x, 0.5, SANCT.z);
+    if (graceState.timer >= 1.2) {
+      graceState.phase = 'upgrade';
+      showUpgradeScreen();
+    }
+
+  } else if (graceState.phase === 'pushback') {
+    graceState.timer += dt;
+    const t = Math.min(1, graceState.timer / 1.4);
+    const ease = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+    camera.position.lerpVectors(SANCT_CAM_THIRD, SANCT_CAM_FPS, ease);
+    camera.lookAt(SANCT.x, 0.5, SANCT.z);
+
+    if (t >= 1) {
+      // Fade out → start next level → fade in
+      doFadeOut(() => {
+        setSanctuaryVisible(false);
+        playerGroup.visible = false;
+        // Stop sanctuary music, resume ambient
+        const sanctAudio = document.getElementById('audio-sanctuary');
+        if (sanctAudio) { sanctAudio.pause(); sanctAudio.currentTime=0; }
+        startNextLevel();
+        doFadeIn(800);
+        graceState.phase = 'none';
+      }, 600);
+      graceState.phase = 'fading'; // prevent re-entry
+    }
+  }
+}
+
+function checkPillarPush(oldPos, newPos) {
+  for (const p of pushPillars) {
+    const dx = newPos.x - p.pos.x;
+    const dz = newPos.z - p.pos.z;
+    const dist = Math.sqrt(dx*dx + dz*dz);
+    if (dist > 0.7) continue; // not touching this pillar
+
+    // Determine push direction (cardinal)
+    const pushX = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0;
+    const pushZ = Math.abs(dz) >= Math.abs(dx) ? Math.sign(dz) : 0;
+    const targetC = p.gridC + Math.round(pushX);
+    const targetR = p.gridR + Math.round(pushZ);
+
+    // Check if target cell is open (not wall, not another pillar)
+    if (targetR < 1 || targetR >= ROWS-1 || targetC < 1 || targetC >= COLS-1) continue;
+    if (GRID[targetR][targetC] === '#') continue;
+    if (pushPillars.some(q => q !== p && q.gridR === targetR && q.gridC === targetC)) continue;
+
+    // Move the pillar
+    p.gridC = targetC;
+    p.gridR = targetR;
+    p.pos.set(targetC*CELL+CELL/2, 0, targetR*CELL+CELL/2);
+    p.mesh.position.set(p.pos.x, WALL_H * 0.35, p.pos.z);
+
+    // Pushing makes noise
+    triggerNoise(playerPos, runConfig.hearingRadius * 1.4);
+    showAlert('SCRAPE', '#886');
+    return true; // pushed
+  }
+  return false;
+}
+
+function updateCharacterAnimations(dt, now) {
+  // Player walk animation — swing arms/legs based on movement
+  const playerMoving = (keys['KeyW']||keys['KeyS']||keys['KeyA']||keys['KeyD']||keys['ArrowUp']||keys['ArrowDown']||keys['ArrowLeft']||keys['ArrowRight']);
+  if (playerMoving && gameStarted && !gameOver) {
+    playerWalkPhase += dt * 8.0;
+  } else {
+    playerWalkPhase *= 0.85; // slow to idle
+  }
+  const pSwing = Math.sin(playerWalkPhase) * 0.45;
+  if (_pLAP) _pLAP.rotation.x =  pSwing;
+  if (_pRAP) _pRAP.rotation.x = -pSwing;
+  if (_pLLP) _pLLP.rotation.x = -pSwing;
+  if (_pRLP) _pRLP.rotation.x =  pSwing;
+
+  // Enemy walk animation — speed based on state
+  const enemyMoving = enemy.state !== 'STUN';
+  const eSpeed = enemy.state === 'CHASE' ? 14.0 : 7.0;
+  if (enemyMoving) enemyWalkPhase += dt * eSpeed;
+  const eSwing = Math.sin(enemyWalkPhase) * (enemy.state === 'CHASE' ? 0.7 : 0.38);
+  // Enemy has a hunched lurch — body sways
+  if (_eLAP) _eLAP.rotation.x =  eSwing;
+  if (_eRAP) _eRAP.rotation.x = -eSwing;
+  if (_eLLP) _eLLP.rotation.x = -eSwing;
+  if (_eRLP) _eRLP.rotation.x =  eSwing;
+  // Slight body lean when chasing
+  const bodyLean = enemy.state === 'CHASE' ? Math.sin(enemyWalkPhase * 0.5) * 0.08 : 0;
+  if (enemyGroup) enemyGroup.rotation.z = bodyLean;
+}
+
+// ═══════════════════════════════════════════════════════
+//  UPDATE — CAMERA
+// ═══════════════════════════════════════════════════════
+
+function updateCamera() {
+  if (graceState.phase !== 'none' && graceState.phase !== 'fading') return;
+  // Diablo-style: camera orbits player — mouse X spins the azimuth via playerYaw
+  const CAM_H = 10, CAM_BACK = 8;
+  camera.position.set(
+    playerPos.x + Math.sin(playerYaw) * CAM_BACK,
+    PLAYER_H + CAM_H,
+    playerPos.z + Math.cos(playerYaw) * CAM_BACK
+  );
+  // lookAt handles all rotation so WASD forward = into screen = away from camera
+  camera.lookAt(playerPos.x, PLAYER_H * 0.3, playerPos.z);
+}
+
+// ═══════════════════════════════════════════════════════
+//  UPDATE — POST-FX (dynamic effects)
+// ═══════════════════════════════════════════════════════
+
+function updatePostFX(dt, now) {
+  // Update grain time
+  vignetteGrainPass.uniforms.time.value = now;
+
+  // Chromatic Aberration: enemy proximity base + scan flash spike
+  if (gameStarted && !gameOver) {
+    const distToEnemy = playerPos.distanceTo(enemy.pos);
+    const proxT = Math.max(0, 1 - distToEnemy / 14);
+    const baseCA = 0.0015 + proxT * proxT * 0.018;
+
+    // Scan flash: brief violent CA + bloom spike, decays over 0.55s
+    let flashCA = 0;
+    if (scanFlashTimer > 0) {
+      scanFlashTimer = Math.max(0, scanFlashTimer - dt);
+      const flashT = scanFlashTimer / 0.55; // 1→0
+      bloomPass.strength = 1.4 + flashT * 2.0; // spike to 3.4, then decay
+      flashCA = flashT * 0.030;
+    } else {
+      bloomPass.strength = 1.4;
+    }
+
+    caPass.uniforms.amount.value = Math.max(baseCA, flashCA);
+  }
+
+  // Glitch effect: fade out
+  if (glitchTimer > 0) {
+    glitchTimer = Math.max(0, glitchTimer - dt);
+    glitchPass.uniforms.intensity.value = glitchTimer > 0 ? Math.min(1, glitchTimer * 4) : 0;
+    glitchPass.uniforms.time.value = now;
+  } else {
+    glitchPass.uniforms.intensity.value = 0;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  UPDATE — HUD
+// ═══════════════════════════════════════════════════════
+
+const SCAN_ARC_CIRC = 138.2; // 2π × 22
+const scanArcEl = document.getElementById('scan-arc');
+
+function updateHUD() {
+  // Toolbar scan arc — full circle = ready, drains during cooldown
+  if (scanArcEl) {
+    let pct;
+    if (scan.active) {
+      pct = 1.0;
+      scanArcEl.style.stroke = '#0ff';
+      scanArcEl.style.opacity = '1';
+    } else if (scan.cooldown > 0) {
+      pct = 1 - (scan.cooldown / runConfig.scanCD);
+      scanArcEl.style.stroke = '#0af';
+      scanArcEl.style.opacity = '0.5';
+    } else {
+      pct = 1.0;
+      scanArcEl.style.stroke = '#0af';
+      scanArcEl.style.opacity = '0.8';
+    }
+    scanArcEl.setAttribute('stroke-dashoffset', (SCAN_ARC_CIRC * (1 - pct)).toFixed(2));
+  }
+
+  // Grace hint proximity
+  const graceHintEl = document.getElementById('grace-hint');
+  if (graceState.phase === 'none' && !gamePaused) {
+    const distToGoal = playerPos.distanceTo(new THREE.Vector3(goalCenter.x, playerPos.y, goalCenter.z));
+    graceHintEl.style.opacity = distToGoal < 5 ? '1' : '0';
+  } else {
+    graceHintEl.style.opacity = '0';
+  }
+}
+
+function updateUpgradesHUD() {
+  const sprintEl=document.getElementById('ctrl-sprint');
+  if(runConfig.silentStep)
+    sprintEl.innerHTML='<span class="k">SHIFT</span> <s style="opacity:0.3">SPRINT</s> SILENT STEP';
+  else
+    sprintEl.innerHTML='<span class="k">SHIFT</span> SPRINT';
+  const UPG_ICONS = {
+    wide_pulse:   { icon: '◎', label: 'WIDE PULSE' },
+    ghost_scan:   { icon: '◌', label: 'GHOST SCAN' },
+    linger:       { icon: '∿', label: 'LINGER' },
+    needle_beam:  { icon: '▲', label: 'NEEDLE' },
+    double_pulse: { icon: '⊕', label: 'DOUBLE' },
+    echo_map:     { icon: '▣', label: 'ECHO MAP' },
+    silent_step:  { icon: '~', label: 'SILENT' },
+    swift:        { icon: '»', label: 'SWIFT' },
+    last_breath:  { icon: '◆', label: 'LAST BREATH' },
+  };
+  const hudEl = document.getElementById('upgrades-hud');
+  hudEl.innerHTML = runState.upgrades.map(key => {
+    const def = UPG_ICONS[key] || { icon: '·', label: key };
+    return `<div class="upg-chip">
+      <span class="upg-chip-icon">${def.icon}</span>
+      <span class="upg-chip-label">${def.label}</span>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+//  GRACE SITE VISUAL ANIMATION (idle)
+// ═══════════════════════════════════════════════════════
+
+function updateGraceVisual(dt, now) {
+  // Tick down the scan-reveal window
+  if (beaconRevealTimer > 0) beaconRevealTimer = Math.max(0, beaconRevealTimer - dt);
+  const beaconVisible = beaconRevealTimer > 0;
+  const fadeOut = beaconVisible ? Math.min(1.0, beaconRevealTimer / 0.5) : 0.0;
+
+  // Beacon pillar in level — breathing green pulse, only while revealed
+  if (beaconVisible) {
+    const pulse = fadeOut * (0.45 + 0.28 * Math.sin(now * 2.8));
+    gracePillarMat.opacity = pulse;
+    gracePillarLight.intensity = fadeOut * (1.8 + 1.6 * Math.sin(now * 2.8));
+    graceHalo.rotation.z = now * 0.6;
+    graceHaloMat.opacity = fadeOut * (0.25 + 0.12 * Math.sin(now * 2.1));
+    goalLight.intensity = fadeOut * (0.4 + 0.18 * Math.sin(now * 1.9));
+  } else {
+    gracePillarMat.opacity = 0;
+    gracePillarLight.intensity = 0;
+    graceHaloMat.opacity = 0;
+    goalLight.intensity = 0;
+  }
+
+  // Beacon pulse rings — only visible when revealed AND player has LOS
+  const PULSE_PERIOD = 2.8;
+  const beaconLOS = gameStarted && !gamePaused ? hasLOS(playerPos, goalCenter) : true;
+  beaconRings.forEach(ring => {
+    if (!beaconVisible || !beaconLOS) { ring.mat.opacity = 0; return; }
+    const t = ((now / PULSE_PERIOD) + ring.phase) % 1.0;
+    ring.mesh.scale.setScalar(0.4 + t * 8.0);
+    ring.mat.opacity = fadeOut * Math.max(0, 0.5 * (1 - t) * (t < 0.06 ? t / 0.06 : 1));
+  });
+
+  // Resonance Core pulse — three lights at offset phases for organic blue ambience
+  if (sanctuaryVisible) {
+    bonfireLightA.intensity = 2.6 + 1.4 * Math.sin(now * 2.9 + 0.0);
+    bonfireLightB.intensity = 1.8 + 1.0 * Math.sin(now * 3.7 + 1.3);
+    bonfireLightC.intensity = 1.2 + 0.8 * Math.sin(now * 2.3 + 2.6);
+    // Core breathing scale
+    const cScale = 0.92 + 0.14 * Math.sin(now * 2.8);
+    outerFlame.scale.setScalar(cScale);
+    innerFlame.scale.set(cScale * 0.95, 1.0 + 0.12 * Math.sin(now * 3.5), cScale * 0.95);
+    // Sanctuary pulse rings
+    const SANCT_PULSE_PERIOD = 3.2;
+    sanctRings.forEach(ring => {
+      const t = ((now / SANCT_PULSE_PERIOD) + ring.phase) % 1.0;
+      ring.mesh.scale.setScalar(0.4 + t * 10.0);
+      ring.mat.opacity = Math.max(0, 0.6 * (1 - t) * (t < 0.05 ? t / 0.05 : 1));
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  DEATH TACKLE ANIMATION
+// ═══════════════════════════════════════════════════════
+
+function playBeaconSound() {
+  // "Pleasant Melody That Slowly Fades" — arrival at the resonance core
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0, ctx.currentTime);
+    master.gain.linearRampToValueAtTime(0.08, ctx.currentTime + 0.12);
+    master.gain.setValueAtTime(0.08, ctx.currentTime + 2.2);
+    master.gain.linearRampToValueAtTime(0.0, ctx.currentTime + 4.8);
+    master.connect(ctx.destination);
+
+    // Reverb (simple convolver — two-tap delay)
+    const rev = ctx.createConvolver();
+    const revLen = ctx.sampleRate * 2;
+    const revBuf = ctx.createBuffer(2, revLen, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = revBuf.getChannelData(ch);
+      for (let i = 0; i < revLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / revLen, 2.5);
+    }
+    rev.buffer = revBuf;
+    const revGain = ctx.createGain(); revGain.gain.value = 0.18;
+    rev.connect(revGain); revGain.connect(master);
+
+    // Melody notes: C5 E5 G5 C6 — ascending arpeggio
+    const NOTES = [523.25, 659.25, 783.99, 1046.50, 783.99, 659.25];
+    const TIMINGS = [0, 0.22, 0.44, 0.70, 1.05, 1.38];
+    NOTES.forEach((freq, i) => {
+      const t = ctx.currentTime + TIMINGS[i];
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(0.18, t + 0.04);
+      env.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+      osc.connect(env); env.connect(master); osc.connect(rev);
+      osc.start(t); osc.stop(t + 1.2);
+
+      // Soft overtone at 2× freq
+      const osc2 = ctx.createOscillator();
+      const env2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.value = freq * 2;
+      env2.gain.setValueAtTime(0, t);
+      env2.gain.linearRampToValueAtTime(0.045, t + 0.04);
+      env2.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+      osc2.connect(env2); env2.connect(master);
+      osc2.start(t); osc2.stop(t + 0.9);
+    });
+
+    // Soft pad chord underneath
+    [261.63, 329.63, 392.00].forEach((freq, i) => {
+      const t = ctx.currentTime + 0.1;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(0.12, t + 0.3);
+      env.gain.linearRampToValueAtTime(0.0, t + 3.8);
+      osc.connect(env); env.connect(master); osc.connect(rev);
+      osc.start(t); osc.stop(t + 4.0);
+    });
+
+    setTimeout(() => ctx.close(), 5200);
+  } catch(e) {}
+}
+
+function playDeathSound() {
+  try {
+    // Use Howler if available — handles spaces/special chars in filenames reliably
+    if (typeof Howl !== 'undefined') {
+      const h = new Howl({ src: ['music/Gargled After Being Tackle And Eaten By A Monster (1).mp3'], volume: 1.0, html5: true });
+      h.play();
+      return;
+    }
+    // Fallback: percent-encode spaces for raw Audio element
+    const a = new Audio('music/Gargled%20After%20Being%20Tackle%20And%20Eaten%20By%20A%20Monster%20(1).mp3');
+    a.volume = 1.0;
+    a.play().catch(() => {});
+  } catch(e) {}
+}
+
+function startDeathAnim() {
+  deathAnim.active = true;
+  deathAnim.phase  = 'impact';
+  deathAnim.timer  = 0;
+  deathAnim.startYaw   = playerYaw;
+  deathAnim.startPitch = playerPitch;
+  deathAnim.startPos.copy(playerPos);
+  // Direction of tackle: enemy pushes player forward-ish
+  deathAnim.enemyDir.set(playerPos.x - enemy.pos.x, 0, playerPos.z - enemy.pos.z).normalize();
+  document.exitPointerLock && document.exitPointerLock();
+  playDeathSound();
+}
+
+function updateDeathAnim(dt, now) {
+  if (!deathAnim.active) return;
+  deathAnim.timer += dt;
+  const t = deathAnim.timer;
+
+  if (deathAnim.phase === 'impact') {
+    // 0–0.18s: violent lurch forward and yaw jolt
+    const progress = Math.min(t / 0.18, 1.0);
+    const joltYaw   = Math.sin(progress * Math.PI) * 0.22;
+    const joltPitch = progress * 0.35; // tilt nose down as we go over
+    const lurchFwd  = Math.sin(progress * Math.PI) * 0.55; // lurch forward then back
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = deathAnim.startYaw + joltYaw;
+    camera.rotation.x = deathAnim.startPitch + joltPitch;
+    camera.position.set(
+      deathAnim.startPos.x + deathAnim.enemyDir.x * lurchFwd,
+      PLAYER_H - progress * 0.08,
+      deathAnim.startPos.z + deathAnim.enemyDir.z * lurchFwd
+    );
+    if (t >= 0.18) { deathAnim.phase = 'spin'; deathAnim.timer = 0; }
+
+  } else if (deathAnim.phase === 'spin') {
+    // 0.18–0.65s: sideways spin + pitch back, camera tilts hard
+    const progress = Math.min(t / 0.47, 1.0);
+    const spinEase = progress < 0.5 ? 2*progress*progress : 1-Math.pow(-2*progress+2,2)/2;
+    camera.rotation.y = deathAnim.startYaw + 0.22 + spinEase * 1.4;   // roll ~80°
+    camera.rotation.x = deathAnim.startPitch + 0.35 + spinEase * 0.5; // pitch down into ground
+    camera.position.set(
+      deathAnim.startPos.x + deathAnim.enemyDir.x * 0.4,
+      Math.max(0.15, PLAYER_H - spinEase * 0.7),
+      deathAnim.startPos.z + deathAnim.enemyDir.z * 0.4
+    );
+    if (t >= 0.47) { deathAnim.phase = 'fall'; deathAnim.timer = 0; }
+
+  } else if (deathAnim.phase === 'fall') {
+    // 0.65–1.2s: slow heavy fall to ground, camera rolls onto its side
+    const progress = Math.min(t / 0.55, 1.0);
+    const fallEase = 1 - Math.pow(1 - progress, 3);
+    camera.rotation.y = deathAnim.startYaw + 1.62 + progress * 0.3;
+    camera.rotation.x = deathAnim.startPitch + 0.85 + fallEase * 0.4;
+    camera.position.set(
+      deathAnim.startPos.x + deathAnim.enemyDir.x * 0.4,
+      Math.max(0.5, (PLAYER_H + 15) - fallEase * 12),
+      deathAnim.startPos.z + deathAnim.enemyDir.z * 0.4 + (10 - fallEase * 8)
+    );
+    if (t >= 0.55) { deathAnim.phase = 'fadeout'; deathAnim.timer = 0; }
+
+  } else if (deathAnim.phase === 'fadeout') {
+    // 1.2–2.0s: fade to black then show end screen
+    const progress = Math.min(t / 0.8, 1.0);
+    // Use vignette grain shader to crush to black
+    vignetteGrainPass.uniforms.vignetteStrength.value = 1.0 + progress * 6.0;
+    if (t >= 0.8) {
+      deathAnim.active = false;
+      deathAnim.phase  = 'none';
+      vignetteGrainPass.uniforms.vignetteStrength.value = 1.0; // reset
+      showEndOverlay(false);
+    }
+  }
+}
+
+function showEndOverlay(won) {
+  const overlay  = document.getElementById('end-overlay');
+  const titleEl  = document.getElementById('end-title');
+  const subEl    = document.getElementById('end-sub');
+  const btn      = document.getElementById('restart-btn');
+  const accentColor = won ? '#0af' : '#811';
+
+  if (won) { titleEl.textContent = 'YOU ESCAPED'; subEl.textContent = 'THE ECHO FADES — FOR NOW'; }
+  else     { titleEl.textContent = 'CAUGHT';      subEl.textContent = 'IT FOUND YOU IN THE DARK'; }
+  titleEl.style.color = accentColor;
+  btn.style.color = accentColor; btn.style.borderColor = accentColor;
+
+  const statsEl = document.getElementById('end-stats');
+  const score = (runState.level*1000) - (runState.stats.scansUsed*10) - (runState.stats.timesHeard*50);
+  statsEl.textContent = `LEVEL ${runState.level}/10  ·  SCANS:${runState.stats.scansUsed}  ·  HEARD:${runState.stats.timesHeard}  ·  SCORE:${Math.max(0,score)}`;
+  statsEl.style.color = accentColor;
+
+  try {
+    const bestKey = 'echo_best_level', prevBest = parseInt(localStorage.getItem(bestKey)||'0');
+    const newBest = Math.max(prevBest, runState.level);
+    localStorage.setItem(bestKey, newBest);
+    const bestEl = document.getElementById('end-best');
+    if (newBest > prevBest) { bestEl.textContent = `★ NEW BEST: LEVEL ${newBest}`; bestEl.style.color = '#0f8'; }
+    else                    { bestEl.textContent = `BEST RUN: LEVEL ${prevBest}`; }
+  } catch(_) {}
+
+  overlay.style.display = 'flex';
+
+  llSubmitScore(Math.max(0, (runState.level*1000) - (runState.stats.scansUsed*10) - (runState.stats.timesHeard*50)))
+    .then(() => llGetLeaderboard()).then(entries => {
+    if (entries && entries.length) {
+      const lbEl = document.getElementById('end-leaderboard');
+      lbEl.innerHTML = '<div style="color:#264;margin-bottom:6px;letter-spacing:4px">─ TOP ECHOES ─</div>'
+        + entries.slice(0,8).map((e,i) => {
+          const n = e.player && e.player.name ? e.player.name : (e.metadata||'UNKNOWN');
+          return `<div style="color:#${i===0?'0af':'225'}">${String(i+1).padStart(2,' ')}. ${n} — ${e.score}</div>`;
+        }).join('');
+      const myName = LL.playerName;
+      if (myName) {
+        const myEntry = entries.find(e => e.player && e.player.name === myName);
+        if (myEntry) document.getElementById('end-rank').textContent = `YOUR RANK: #${myEntry.rank||'?'}`;
+      }
+    }
+  }).catch(() => {});
+}
+
+// ═══════════════════════════════════════════════════════
+//  WIN / LOSE
+// ═══════════════════════════════════════════════════════
+
+function checkGoal() {
+  const dx=playerPos.x-goalCenter.x, dz=playerPos.z-goalCenter.z;
+  if(!gameOver && !gamePaused && Math.sqrt(dx*dx+dz*dz)<CELL) {
+    playBeaconSound();
+    levelComplete();
+  }
+}
+
+function endGame(won) {
+  if (!won && runConfig.lastBreath && !runConfig.lastBreathUsed) {
+    runConfig.lastBreathUsed = true;
+    const away = playerPos.clone().sub(enemy.pos).normalize();
+    playerPos.x += away.x * 2.8; playerPos.z += away.z * 2.8;
+    resolveCollision(playerPos, PLAYER_R);
+    enemy.state = 'WANDER'; enemy.wanderTimer = 3;
+    showAlert('LAST BREATH — NOT YET', '#0f8');
+    return;
+  }
+  gameOver = true;
+  if (won) {
+    document.exitPointerLock && document.exitPointerLock();
+    showEndOverlay(true);
+  } else {
+    // Trigger tackle death animation; overlay shown at end of animation
+    startDeathAnim();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  MAIN LOOP
+// ═══════════════════════════════════════════════════════
+
+function animate(ts) {
+  requestAnimationFrame(animate);
+  const dt  = Math.min((ts-lastTime)/1000, 0.05);
+  const now = ts * 0.001;
+  lastTime  = ts;
+
+  updateGraceVisual(dt, now);
+  updatePostFX(dt, now);
+  updateGraceSite(dt);
+
+  // Death animation runs even while gameOver is true
+  if (deathAnim.active) { updateDeathAnim(dt, now); composer.render(); return; }
+
+  if(!gameStarted || gameOver || (gamePaused && graceState.phase !== 'pullback' && graceState.phase !== 'hold' && graceState.phase !== 'pushback' && graceState.phase !== 'fading')) {
+    composer.render();
+    return;
+  }
+
+  if (graceState.phase === 'none') {
+    updatePlayer(dt);
+    updateScan(dt);
+    updateDots(dt);
+    updateEnemy(dt);
+    updateCamera();
+    updateHUD();
+    checkGoal();
+  } else {
+    // Still update dots and enemy during cinematic
+    updateDots(dt);
+    if (graceState.phase !== 'upgrade') updateEnemy(dt);
+  }
+
+  composer.render();
+}
+
+// ═══════════════════════════════════════════════════════
+//  ROGUELITE — LEVEL PROGRESSION & UPGRADES
+// ═══════════════════════════════════════════════════════
+
+function levelComplete() {
+  if(runState.level>=10){ endGame(true); return; }
+  startGraceSite();
+}
+
+function applyLevelDifficulty(level) {
+  if(level>=4) runConfig.hearingRadius=Math.max(runConfig.hearingRadius,18);
+  if(level>=6) runConfig.chaseSpeed=Math.max(runConfig.chaseSpeed,5.5);
+  if(level>=7) runConfig.wanderSpeed=Math.max(runConfig.wanderSpeed,3.0);
+  if(level>=9){ enemy.state='CHASE'; enemy.targetPos=playerPos.clone(); enemy.alertTimer=9999; }
+}
+
+function renderLevelPath() {
+  const pathEl=document.getElementById('level-path');
+  if(!pathEl) return;
+  let html='';
+  for(let i=1;i<=10;i++){
+    const cls=i<runState.level?'done':i===runState.level?'current':'future';
+    html+=`<div class="lvl-node ${cls}">${i}</div>`;
+    if(i<10) html+=`<div class="lvl-connector${i<runState.level?' done':''}"></div>`;
+  }
+  pathEl.innerHTML=html;
+}
+
+function showUpgradeScreen() {
+  renderLevelPath();
+  const heldKeys=runState.upgrades;
+  const available=UPGRADE_POOL.filter(u=>!heldKeys.includes(u.key));
+  currentUpgradeChoices=available.slice().sort(()=>Math.random()-0.5).slice(0,3);
+  pendingUpgradeKey = null;
+  pendingDisposableKey = null;
+
+  document.getElementById('upgrade-level-num').textContent=runState.level;
+  document.getElementById('up-scans').textContent=runState.stats.scansUsed;
+  document.getElementById('up-heard').textContent=runState.stats.timesHeard;
+  document.getElementById('up-lvl').textContent=runState.level;
+
+  const heldEl=document.getElementById('upgrade-held');
+  if(heldKeys.length){
+    const names=heldKeys.map(k=>{ const u=UPGRADE_POOL.find(u=>u.key===k); return u?u.name:k; }).join('  ·  ');
+    heldEl.textContent='CARRYING: '+names;
+  } else { heldEl.textContent=''; }
+
+  const cardsEl=document.getElementById('upgrade-cards');
+  cardsEl.innerHTML='';
+  currentUpgradeChoices.forEach(upg=>{
+    const card=document.createElement('div');
+    card.className='upgrade-card';
+    card.dataset.upgradeKey = upg.key;
+    const hasSynergy=heldKeys.some(k=>upg.synergy.toLowerCase().includes(k.replace('_',' ')));
+    card.innerHTML=`
+      <div class="upgrade-card-name">${upg.name}</div>
+      <div class="upgrade-card-desc">${upg.desc.replace(/\n/g,'<br>')}</div>
+      ${upg.synergy?`<div class="upgrade-card-synergy">${hasSynergy?'★ ':''}${upg.synergy}</div>`:''}
+    `;
+    card.addEventListener('click',()=>selectUpgrade(upg));
+    cardsEl.appendChild(card);
+  });
+
+  // Disposable items
+  const availDisp = DISPOSABLE_POOL.filter(d => !currentDisposable || currentDisposable.key !== d.key);
+  currentDisposableChoices = availDisp.slice().sort(()=>Math.random()-0.5).slice(0,3);
+  const dispCardsEl = document.getElementById('disposable-cards');
+  dispCardsEl.innerHTML = '';
+  currentDisposableChoices.forEach(disp => {
+    const card = document.createElement('div');
+    card.className = 'disp-card';
+    card.dataset.disposableKey = disp.key;
+    card.innerHTML = `
+      <div class="disp-card-icon">${disp.icon}</div>
+      <div class="disp-card-name">${disp.name}</div>
+      <div class="disp-card-desc">${disp.desc.replace(/\n/g,'<br>')}</div>
+      <div class="disp-card-ammo">CHARGES: ${disp.ammo}</div>
+    `;
+    card.addEventListener('click', () => selectDisposable(disp));
+    dispCardsEl.appendChild(card);
+  });
+
+  const upgradeEl=document.getElementById('upgrade-overlay');
+  upgradeEl.style.display='flex';
+  syncUpgradeSelectionUI();
+  // Fade in
+  requestAnimationFrame(()=>{ upgradeEl.classList.add('visible'); });
+}
+
+function selectUpgrade(upg) {
+  pendingUpgradeKey = upg.key;
+  syncUpgradeSelectionUI();
+}
+
+function selectDisposable(disp) {
+  pendingDisposableKey = disp.key;
+  syncUpgradeSelectionUI();
+}
+
+function syncUpgradeSelectionUI() {
+  document.querySelectorAll('.upgrade-card').forEach(card => {
+    card.classList.toggle('selected', card.dataset.upgradeKey === pendingUpgradeKey);
+  });
+  document.querySelectorAll('.disp-card').forEach(card => {
+    card.classList.toggle('selected', card.dataset.disposableKey === pendingDisposableKey);
+  });
+
+  const continueBtn = document.getElementById('upgrade-continue');
+  const ready = !!pendingUpgradeKey && !!pendingDisposableKey;
+  continueBtn.disabled = !ready;
+  continueBtn.classList.toggle('ready', ready);
+  continueBtn.textContent = ready ? 'CONTINUE TO NEXT LEVEL' : 'SELECT BOTH TO CONTINUE';
+}
+
+function confirmUpgradeSelection() {
+  if (!pendingUpgradeKey || !pendingDisposableKey) return;
+  const upg = currentUpgradeChoices.find(item => item.key === pendingUpgradeKey);
+  const disp = currentDisposableChoices.find(item => item.key === pendingDisposableKey);
+  if (!upg || !disp) return;
+
+  upg.apply(runConfig);
+  runState.upgrades.push(upg.key);
+  currentDisposable = { key: disp.key, ammo: disp.ammo };
+
+  const upgradeEl=document.getElementById('upgrade-overlay');
+  upgradeEl.classList.remove('visible');
+  setTimeout(()=>{ upgradeEl.style.display='none'; }, 800);
+  updateUpgradesHUD();
+  updateDisposableHUD();
+
+  // Camera floats back toward fire, then fade out to next level
+  graceState.phase = 'pushback';
+  graceState.timer = 0;
+}
+
+function updateDisposableHUD() {
+  const hudEl = document.getElementById('disp-hud');
+  if (!currentDisposable) { hudEl.style.display = 'none'; return; }
+  const def = DISPOSABLE_POOL.find(d => d.key === currentDisposable.key);
+  if (!def) return;
+  hudEl.style.display = 'block';
+  document.getElementById('disp-hud-icon').textContent = def.icon;
+  document.getElementById('disp-hud-name').textContent = def.name;
+  document.getElementById('disp-hud-ammo').textContent = `×${currentDisposable.ammo}`;
+}
+
+function updateDisposables(dt) {
+  // Cloak timer
+  if (runConfig._cloakTimer > 0) {
+    runConfig._cloakTimer = Math.max(0, runConfig._cloakTimer - dt);
+    if (runConfig._cloakTimer <= 0) showAlert('CLOAK EXPIRED', '#448');
+  }
+
+  // Sound lures — attract enemy toward the lure position while active
+  for (let i = soundLures.length - 1; i >= 0; i--) {
+    const lure = soundLures[i];
+    lure.timer -= dt;
+    if (lure.timer <= 0) { soundLures.splice(i, 1); continue; }
+    // Periodically trigger noise from the lure
+    if (Math.random() < dt * 0.8) triggerNoise(lure, runConfig.hearingRadius);
+  }
+
+  // Trip wires — detect enemy proximity
+  for (const wire of tripWires) {
+    if (!wire.triggered && enemy.pos.distanceTo(wire.pos) < 2.5) {
+      wire.triggered = true;
+      showAlert('! WIRE TRIGGERED !', '#fa0');
+    }
+  }
+
+  // STUN state — enemy frozen
+  if (enemy.state === 'STUN') {
+    enemy.alertTimer -= dt;
+    if (enemy.alertTimer <= 0) { enemy.state = 'WANDER'; enemy.alertTimer = 0; }
+  }
+}
+
+
+function startNextLevel() {
+  runState.level++;
+  document.getElementById('level-display').textContent='LEVEL '+runState.level;
+  rebuildLevel(generateMaze());
+  spawnExtraEnemies(runState.level);
+  applyLevelDifficulty(runState.level);
+  playerPos.copy(playerStart);
+  playerYaw=0; playerPitch=-0.15;
+  playerGroup.position.set(playerPos.x,0,playerPos.z);
+  playerGroup.rotation.y=0;
+  playerGroup.visible = true;
+  enemy.pos.copy(enemyStart);
+  if(runState.level<9){ enemy.state='WANDER'; enemy.targetPos=null; enemy.alertTimer=0; }
+  enemy.wanderDir.set(Math.sin(Math.random()*Math.PI*2),0,Math.cos(Math.random()*Math.PI*2));
+  enemy.wanderTimer=2.0;
+  enemy.gracePeriod = Math.max(4.0, 8.0 - runState.level * 0.4); // grace shrinks per level, min 4s
+  enemyGroup.position.set(enemy.pos.x,0,enemy.pos.z);
+  scan.active=false; scan.radius=0; scan.prevRadius=0;
+  scan.cooldown=Math.min(1.4, runConfig.scanCD*0.6); scan.pulsesLeft=1; ringMat.opacity=0; // brief pause on entry, never exceeds 1.4s
+  gamePaused=false; gameOver=false;
+  lastTime=performance.now();
+  renderer.domElement.requestPointerLock();
+}
+
+// ═══════════════════════════════════════════════════════
+//  LOOTLOCKER INTEGRATION
+// ═══════════════════════════════════════════════════════
+
+const LL = {
+  GAME_KEY:        'dev_0b91c9543dab4f27ad4860910c5f4542',
+  LEADERBOARD_KEY: 'echo_ohce_main',   // create a leaderboard with this key in your LootLocker dashboard
+  BASE:            'https://api.lootlocker.io/game',
+  sessionToken:    localStorage.getItem('echo_ll_token') || null,
+  playerName:      localStorage.getItem('echo_player_name') || null,
+};
+
+async function llStartSession() {
+  try {
+    const r=await fetch(`${LL.BASE}/v2/session/guest`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-game-key':LL.GAME_KEY},
+      body:JSON.stringify({game_version:'1.0.0'})
+    });
+    const d=await r.json();
+    if(d.session_token){
+      LL.sessionToken=d.session_token;
+      localStorage.setItem('echo_ll_token',d.session_token);
+    }
+  } catch(e){ console.warn('LootLocker session:',e); }
+}
+
+async function llSetPlayerName(name) {
+  if(!LL.sessionToken) return;
+  try {
+    await fetch(`${LL.BASE}/player/name`,{
+      method:'PATCH',
+      headers:{'Content-Type':'application/json','x-session-token':LL.sessionToken},
+      body:JSON.stringify({name})
+    });
+    LL.playerName=name;
+    localStorage.setItem('echo_player_name',name);
+  } catch(e){}
+}
+
+async function llSubmitScore(score) {
+  if(!LL.sessionToken) return;
+  try {
+    await fetch(`${LL.BASE}/leaderboards/${LL.LEADERBOARD_KEY}/submit`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-session-token':LL.sessionToken},
+      body:JSON.stringify({score, metadata: LL.playerName||'ECHO'})
+    });
+  } catch(e){}
+}
+
+async function llGetLeaderboard() {
+  if(!LL.sessionToken) return [];
+  try {
+    const r=await fetch(`${LL.BASE}/leaderboards/${LL.LEADERBOARD_KEY}/list?count=10`,{
+      headers:{'x-session-token':LL.sessionToken}
+    });
+    const d=await r.json();
+    return d.items||d.entries||[];
+  } catch(e){ return []; }
+}
+
+async function llLoadStartScreenLB() {
+  const entries=await llGetLeaderboard();
+  if(!entries||!entries.length) return;
+  document.getElementById('start-lb-list').innerHTML=
+    entries.slice(0,5).map((e,i)=>{
+      const n=e.player&&e.player.name?e.player.name:(e.metadata||'UNKNOWN');
+      return `<div>${String(i+1).padStart(2,' ')}. ${n} — ${e.score}</div>`;
+    }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+//  START
+// ═══════════════════════════════════════════════════════
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  if(!LL.playerName){
+    document.getElementById('overlay').style.display='none';
+    document.getElementById('name-modal').style.display='flex';
+  } else {
+    document.getElementById('overlay').style.display='none';
+    beginGame();
+  }
+});
+
+document.getElementById('name-submit').addEventListener('click', async () => {
+  const nameInput=document.getElementById('name-input');
+  const name=(nameInput.value.trim()||'ECHO HUNTER').toUpperCase().slice(0,18);
+  document.getElementById('name-modal').style.display='none';
+  LL.playerName=name;
+  localStorage.setItem('echo_player_name',name);
+  await llStartSession();
+  await llSetPlayerName(name);
+  beginGame();
+});
+
+document.getElementById('name-input').addEventListener('keydown', e=>{
+  if(e.code==='Enter') document.getElementById('name-submit').click();
+});
+
+function beginGame() {
+  // Generate a proper cave for level 1 — never use the hardcoded grid
+  rebuildLevel(generateMaze());
+  playerPos.copy(playerStart);
+  playerYaw = 0; playerPitch = -0.15;
+  playerGroup.position.set(playerPos.x, 0, playerPos.z);
+  enemy.pos.copy(enemyStart);
+  enemy.state = 'WANDER'; enemy.targetPos = null; enemy.alertTimer = 0; enemy.wanderTimer = 3;
+  enemy.gracePeriod = 8.0; // full 8s grace on level 1
+  enemy.wanderDir.set(Math.sin(Math.random()*Math.PI*2), 0, Math.cos(Math.random()*Math.PI*2));
+  enemyGroup.position.set(enemy.pos.x, 0, enemy.pos.z);
+
+  gameStarted = true;
+  playerGroup.visible = true; // show player figure in top-down view
+  lastTime = performance.now();
+  scan.cooldown = 2.5; // give player time to orient before first ping
+  document.getElementById('game-title').style.opacity = '0';
+  startAmbientDrone();
+  initMonsterDrone();
+  spawnExtraEnemies(1);
+  renderer.domElement.requestPointerLock();
+}
+
+document.getElementById('upgrade-continue').addEventListener('click', confirmUpgradeSelection);
+
+document.getElementById('restart-btn').addEventListener('click', ()=>{ location.reload(); });
+
+// Init LootLocker session + load leaderboard on start
+(async ()=>{
+  if(!LL.sessionToken) await llStartSession();
+  llLoadStartScreenLB();
+})();
+
+// ── Main render loop (with grace site + pending-level support) ──────────────
+function animatePatch(ts) {
+  requestAnimationFrame(animatePatch);
+  const dt  = Math.min((ts-lastTime)/1000, 0.05);
+  const now = ts * 0.001;
+  lastTime  = ts;
+
+  updateGraceVisual(dt, now);
+  updatePostFX(dt, now);
+  updateGraceSite(dt);
+
+  // Death animation runs even while gameOver is true
+  if (deathAnim.active) { updateDeathAnim(dt, now); composer.render(); return; }
+
+  const graceBlocking = graceState.phase==='pullback'||graceState.phase==='hold'||graceState.phase==='pushback'||graceState.phase==='fading';
+
+  if(!gameStarted || gameOver || (gamePaused && !graceBlocking)) {
+    composer.render();
+    return;
+  }
+
+  if (graceState.phase === 'none') {
+    updatePlayer(dt);
+    updateScan(dt);
+    updateDots(dt);
+    updateEnemy(dt);
+    updateExtraEnemies(dt);
+    updateMonsterDrone(dt);
+    updateCharacterAnimations(dt, now);
+    updateDisposables(dt);
+    updateCamera();
+    updateSpatialAudio();
+    updateHUD();
+    checkGoal();
+  } else {
+    updateDots(dt);
+    if(graceState.phase!=='upgrade') updateEnemy(dt);
+  }
+
+  composer.render();
+}
+
+// Replace animate with patched version
+cancelAnimationFrame(animatePatch._raf);
+requestAnimationFrame(animatePatch);
+
+// ═══════════════════════════════════════════════════════
+//  TITLE SCREEN SONAR ANIMATION
+// ═══════════════════════════════════════════════════════
+(function initTitleSonar() {
+  const canvas = document.getElementById('title-sonar-canvas');
+  if (!canvas) return;
+  const ctx2d = canvas.getContext('2d');
+
+  function resize() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Sonar ring state
+  const rings = [];
+  let lastRingTime = 0;
+  const RING_INTERVAL = 1.8; // seconds between new rings
+  const MAX_RADIUS = 1.4;    // as fraction of Math.min(w,h)/2
+
+  // Waveform amplitude samples — circular, radiating outward
+  function spawnRing(now) {
+    const samples = 200;
+    const phase   = Math.random() * Math.PI * 2;
+    const amp     = 0.012 + Math.random() * 0.018; // distortion amplitude
+    const freq    = 4 + Math.floor(Math.random() * 5);
+    rings.push({ born: now, samples, phase, amp, freq });
+  }
+
+  function drawFrame(ts) {
+    const now = ts * 0.001;
+    const W = canvas.width, H = canvas.height;
+    const cx = W / 2, cy = H / 2;
+    const baseR = Math.min(W, H) * 0.5;
+
+    ctx2d.clearRect(0, 0, W, H);
+
+    // Spawn new ring on interval
+    if (now - lastRingTime > RING_INTERVAL) {
+      spawnRing(now);
+      lastRingTime = now;
+    }
+
+    // Draw rings
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const ring = rings[i];
+      const age  = now - ring.born;
+      const life = 4.5; // seconds a ring lives
+      if (age > life) { rings.splice(i, 1); continue; }
+
+      const t        = age / life;
+      const r        = t * baseR * MAX_RADIUS;
+      const alpha    = (1 - t) * (t < 0.08 ? t / 0.08 : 1) * 0.55;
+      const distAmp  = ring.amp * (1 - t) * baseR;
+
+      // Draw distorted ring as polyline
+      ctx2d.beginPath();
+      const steps = ring.samples;
+      for (let s = 0; s <= steps; s++) {
+        const angle = (s / steps) * Math.PI * 2;
+        const distort = Math.sin(angle * ring.freq + ring.phase + now * 1.2) * distAmp
+                      + Math.sin(angle * (ring.freq + 2) + ring.phase * 1.7 + now * 0.7) * distAmp * 0.4;
+        const rx = cx + (r + distort) * Math.cos(angle);
+        const ry = cy + (r + distort) * Math.sin(angle);
+        s === 0 ? ctx2d.moveTo(rx, ry) : ctx2d.lineTo(rx, ry);
+      }
+      ctx2d.closePath();
+      ctx2d.strokeStyle = `rgba(0,170,255,${alpha})`;
+      ctx2d.lineWidth = 1.2;
+      ctx2d.stroke();
+
+      // Inner glow ring (thinner, brighter)
+      ctx2d.beginPath();
+      for (let s = 0; s <= steps; s++) {
+        const angle = (s / steps) * Math.PI * 2;
+        const distort = Math.sin(angle * ring.freq + ring.phase + now * 1.2) * distAmp * 0.5;
+        const rx = cx + (r + distort) * Math.cos(angle);
+        const ry = cy + (r + distort) * Math.sin(angle);
+        s === 0 ? ctx2d.moveTo(rx, ry) : ctx2d.lineTo(rx, ry);
+      }
+      ctx2d.closePath();
+      ctx2d.strokeStyle = `rgba(0,210,255,${alpha * 0.5})`;
+      ctx2d.lineWidth = 0.5;
+      ctx2d.stroke();
+    }
+
+    // Center pulse dot
+    const pulseR = 3 + Math.sin(now * 3.1) * 1.5;
+    const pulseA = 0.4 + Math.sin(now * 3.1) * 0.2;
+    const grad = ctx2d.createRadialGradient(cx, cy, 0, cx, cy, pulseR * 4);
+    grad.addColorStop(0,   `rgba(0,200,255,${pulseA})`);
+    grad.addColorStop(0.4, `rgba(0,170,255,${pulseA * 0.4})`);
+    grad.addColorStop(1,   'rgba(0,0,0,0)');
+    ctx2d.beginPath();
+    ctx2d.arc(cx, cy, pulseR * 4, 0, Math.PI * 2);
+    ctx2d.fillStyle = grad;
+    ctx2d.fill();
+
+    // Stop animating once the overlay is hidden
+    const overlay = document.getElementById('overlay');
+    if (overlay && overlay.style.display !== 'none') {
+      requestAnimationFrame(drawFrame);
+    }
+  }
+
+  // Pre-seed a few rings so screen isn't empty on load
+  for (let i = 0; i < 3; i++) {
+    spawnRing(-i * RING_INTERVAL * 0.6);
+    lastRingTime = -2;
+  }
+
+  requestAnimationFrame(drawFrame);
+})();
+
+</script>
+</body>
+</html>
